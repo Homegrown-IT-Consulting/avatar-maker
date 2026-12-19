@@ -1,0 +1,87 @@
+# Site CI/CD: the landing page at / and the hosted tool at /app/ (one Cloudflare Pages project).
+#   pull request   -> release check + unit tests + build + site check (nothing is deployed)
+#   push to main   -> same, then deploy dist/site to Cloudflare Pages (skipped with a notice while the
+#                     deployment settings are missing)
+#   manual run     -> same as a push
+# Releases are made by release.yml (it deploys the site as its last step).
+#
+# Setup (once): repository variable CF_PAGES_PROJECT; secrets CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID
+# (see docs/RELEASING.md).
+
+name: Landing page
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # deploys share the group with release.yml so two site deploys never overlap
+  group: ${{ github.event_name == 'pull_request' && format('landing-pr-{0}', github.ref) || 'release' }}
+  cancel-in-progress: false
+
+jobs:
+  landing:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Check VERSION, CHANGELOG and licence files
+        run: python3 scripts/release.py check
+
+      - name: Unit tests
+        run: python3 -m unittest discover -s tests -p "test_build.py" -v
+
+      - name: Build site
+        run: python3 build.py
+
+      - name: Check the built site
+        run: python3 scripts/check_site.py dist/site
+
+      - name: Are the deployment settings set?
+        id: cfg
+        if: github.event_name != 'pull_request'
+        env:
+          P: ${{ vars.CF_PAGES_PROJECT }}
+          T: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          A: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          missing=""
+          [ -n "$P" ] || missing="$missing variable:CF_PAGES_PROJECT"
+          [ -n "$T" ] || missing="$missing secret:CLOUDFLARE_API_TOKEN"
+          [ -n "$A" ] || missing="$missing secret:CLOUDFLARE_ACCOUNT_ID"
+          if [ -n "$missing" ]; then
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Not deployed: missing settings:$missing (see docs/RELEASING.md)."
+          else
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Deploy to Cloudflare Pages
+        if: steps.cfg.outputs.deploy == 'true'
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy dist/site --project-name=${{ vars.CF_PAGES_PROJECT }} --branch=main --commit-hash=${{ github.sha }}
+
+      - name: Check the live site
+        if: steps.cfg.outputs.deploy == 'true'
+        run: |
+          base="$(python3 -c "import json;print(json.load(open('tool.json'))['landing_url'])")"
+          ver="$(tr -d '[:space:]' < VERSION)"
+          sleep 20
+          live="$(curl -fsSL "${base}app/?cb=$GITHUB_RUN_ID" | sha256sum | cut -d' ' -f1)"
+          built="$(sha256sum dist/site/app/index.html | cut -d' ' -f1)"
+          if [ "$live" = "$built" ]; then echo "live /app/ matches this build"; else
+            echo "::warning::The live /app/ differs from this build (CDN cache? re-check in a minute)."; fi
+          if curl -fsSL "${base}?cb=$GITHUB_RUN_ID" | grep -q "v$ver"; then echo "live page shows $ver"; else
+            echo "::warning::The live page does not show $ver yet (CDN cache?)."; fi

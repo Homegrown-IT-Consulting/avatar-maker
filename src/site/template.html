@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="version" content="{{VERSION}}">
+<meta name="release-date" content="{{DATE}}">
+<title>Avatar Maker: avatars met initialen of emoji</title>
+<meta name="description" content="Maak gratis een avatar met initialen of een emoji, volledig in je eigen browser. Download als SVG of PNG.">
+<link rel="icon" type="image/svg+xml" href="app/icons/icon.svg">
+<style>
+:root{--bg:#f4f7fb;--card:#fff;--text:#0d1424;--sub:#47536a;--line:#d5dcea;--accent:#0b80b8}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;background:var(--bg);color:var(--text);line-height:1.55}
+a{color:var(--accent)}
+.wrap{max-width:900px;margin:0 auto;padding:0 20px}
+nav.top{background:var(--card);border-bottom:1px solid var(--line)}
+nav.top .wrap{display:flex;align-items:center;gap:10px;height:56px}
+nav.top svg{width:28px;height:28px;flex:none}
+nav.top strong{white-space:nowrap}
+.hero{padding:56px 0 32px}
+.hero h1{font-size:clamp(1.8rem,5vw,2.8rem);line-height:1.15;margin:0 0 12px}
+.hero p{max-width:60ch;color:var(--sub)}
+.btn{display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;padding:11px 20px;border-radius:10px;background:var(--accent);color:#fff;text-decoration:none;font-weight:600}
+.hero-ver{font-size:.9rem;color:var(--sub)}
+section{padding:28px 0}
+.cl-entry h3{margin:0 0 6px;font-size:1rem}
+footer.foot{border-top:1px solid var(--line);background:var(--card);padding:18px 0;font-size:.88rem;color:var(--sub);margin-top:32px}
+footer.foot .foot-hg{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px}
+footer.foot .hg-logo{width:20px;height:20px;flex:none}
+footer.foot p{margin:8px 0 0}
+</style>
+</head>
+<body id="top">
+<nav class="top"><div class="wrap">
+<svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><rect width="32" height="32" rx="7" fill="#0b80b8"/><circle cx="16" cy="12.5" r="4.6" fill="#fff"/><path d="M7 25.5c0-5 4-7.6 9-7.6s9 2.6 9 7.6z" fill="#fff"/></svg>
+<strong>Avatar Maker</strong>
+</div></nav>
+<header class="hero"><div class="wrap">
+<h1>Avatars met initialen of emoji</h1>
+<p>Gratis en volledig in je eigen browser: geen account, geen upload. Binnenkort beschikbaar.</p>
+<p><a class="btn" href="app/">Open de tool</a></p>
+<p class="hero-ver"><span class="v">v{{VERSION}} · {{DATE}}</span> · <a href="#changelog">Changelog</a></p>
+</div></header>
+<section id="changelog"><div class="wrap">
+<h2>Changelog</h2>
+{{CHANGELOG}}
+</div></section>
+<footer class="foot"><div class="wrap">
+<div class="foot-hg">{{HG_LOGO}}<a href="https://homegrown-it.cloud">Een tool van Homegrown IT Consulting</a><span>v{{VERSION}} · {{DATE}}</span></div>
+<p>Licentie: EUPL-1.2 (open source): vrij te gebruiken, te bestuderen, aan te passen en te delen onder die voorwaarden. De volledige tekst staat in <a href="LICENSE.txt">LICENSE.txt</a>.</p>
+</div></footer>
+</body>
+</html>
