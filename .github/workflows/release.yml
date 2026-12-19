@@ -129,7 +129,7 @@ jobs:
         run: python3 -m unittest discover -s tests -p "test_*.py" -v
 
       - name: Engine tests
-        run: node --test tests/engine.test.js
+        run: node --test tests/engine.test.js tests/i18n.test.js
 
       - name: Build
         run: python3 build.py

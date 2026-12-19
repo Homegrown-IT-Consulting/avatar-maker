@@ -60,7 +60,7 @@ Locally, before opening a PR:
 ```bash
 python3 scripts/release.py check
 python3 -m unittest discover -s tests -p "test_*.py" -v
-node --test tests/engine.test.js
+node --test tests/engine.test.js tests/i18n.test.js
 python3 build.py && python3 scripts/check_site.py dist/site
 ```
 
