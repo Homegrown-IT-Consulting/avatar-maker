@@ -251,3 +251,37 @@ test('file names are safe', () => {
   assert.equal(E.fileName({ text: '', width: 64, height: 32 }, 'svg'), 'avatar-avatar-64x32.svg');
   assert.equal(E.fileName({ text: '../../etc', width: 8, height: 8 }, 'png'), 'avatar-etc-8.png');
 });
+
+// ---- ink-box fitting (used when the browser can report the real glyph bounds)
+// A fake measurer: every letter is 0.6 em wide; ink reaches `descent` em below the baseline.
+const fake = (descent) => { const m = (t, st) => [...t].length * 0.6 * st.fontSize; m.ink = (t, st) => ({ left: m(t, st) / 2, right: m(t, st) / 2, ascent: 0.72 * st.fontSize, descent: descent * st.fontSize }); return m; };
+const fsOf = (o, m) => E.render(Object.assign({ text: 'QQ', derive: 'asis', length: 2, fontSize: 100 }, o), m).fontSize;
+
+test('ink fit: a descender (Q tail) makes the text smaller than one without', () => {
+  for (const shape of ['rounded', 'square', 'rectangle']) {
+    const o = { shape, size: 200, height: 100 };
+    assert.ok(fsOf(o, fake(0.25)) < fsOf(o, fake(0)), shape + ': descender should shrink the text');
+  }
+});
+
+test('ink fit: the painted box stays inside the shape (circle: corners within the radius)', () => {
+  const m = fake(0.25);
+  for (const size of [64, 256, 1000]) for (const underline of [false, true]) {
+    const r = E.render({ text: 'WWWW', derive: 'asis', length: 4, shape: 'rounded', size, fontSize: 100, underline }, m);
+    const fs = r.fontSize, half = Math.max(m('WWWW', { fontSize: fs }) / 2, 0), top = (0.35 - 0.72) * fs, bot = (0.35 + (underline ? 0.25 : 0.25)) * fs;
+    assert.ok(Math.hypot(half, Math.max(-top, bot)) <= size / 2 * 0.92 + 0.5, `size ${size} underline ${underline}`);
+  }
+});
+
+test('ink fit: CJK keeps the estimate (host fonts differ), emoji too', () => {
+  const m = fake(0.25), plain = (t, o) => E.render(Object.assign({ text: t, derive: 'asis', length: 4, size: 100, fontSize: 100 }, o), m).fontSize;
+  assert.equal(plain('李小', {}), plain('李小', {}));
+  const noInk = (t, st) => m(t, st);
+  assert.equal(plain('李小', {}), E.render({ text: '李小', derive: 'asis', length: 4, size: 100, fontSize: 100 }, noInk).fontSize);
+  assert.equal(E.render({ mode: 'emoji', emoji: '🦊', size: 100, emojiSize: 100 }, m).fontSize, E.render({ mode: 'emoji', emoji: '🦊', size: 100, emojiSize: 100 }, noInk).fontSize);
+});
+
+test('ink fit: without ink information (Node, old browsers) the estimate is used and nothing throws', () => {
+  const r = E.render({ text: 'Jan de Vries', shape: 'rounded', size: 128 });
+  assert.ok(r.fontSize > 0 && r.svg.startsWith('<svg'));
+});

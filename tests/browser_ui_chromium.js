@@ -18,7 +18,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
     const page = await ctx.newPage();
     const errors = [], requests = [];
     page.on('pageerror', (e) => errors.push('pageerror ' + e));
-    page.on('console', (m) => { if (['error', 'warning'].includes(m.type())) errors.push(m.type() + ' ' + m.text()); });
+    page.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/__csp_control/.test(m.text())) errors.push(m.type() + ' ' + m.text()); });   // the CSP control request is meant to be blocked
     page.on('request', (r) => requests.push(r.url()));
     await page.addInitScript(() => { window.__csp = []; document.addEventListener('securitypolicyviolation', (e) => window.__csp.push(e.violatedDirective + ' ' + e.blockedURI)); });
     await page.goto(url);
@@ -52,6 +52,22 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
     // the big in-page scenario
     const r = await page.evaluate('(' + code + ')()');
     res.checks += r.checks; r.failures.forEach(fail);
+
+    // phase 4: hardening checks (PNG pixels, bad input, CSP control) in the same page, then the keyboard walk with real keys
+    const hcode = fs.readFileSync(path.join(__dirname, 'browser', 'hardening_checks.js'), 'utf8');
+    const hr = await page.evaluate('(' + hcode + ')()');
+    res.checks += hr.checks; hr.failures.forEach((m) => fail('hardening: ' + m));
+    await page.evaluate(() => document.getElementById('b-reset').click());
+    const fw = eval(fs.readFileSync(path.join(__dirname, 'browser', 'focus_walk.js'), 'utf8'));
+    await page.evaluate(fw.install);
+    for (let i = 0; i < 110; i++) await page.keyboard.press('Tab');
+    const walk = await page.evaluate(fw.analyse);
+    ok('keyboard walk: ' + walk.stops + ' stops, names, focus indicators, footer reached', walk.problems.length === 0, walk.problems.join('; '));
+    await page.evaluate(() => { document.getElementById('b-link').focus(); window.__fw = []; });
+    for (let i = 0; i < 8; i++) await page.keyboard.press('Shift+Tab');
+    ok('keyboard: Shift+Tab walks back (no trap)', (await page.evaluate(() => window.__fw.length)) === 8);
+    await page.evaluate(() => { document.getElementById('b-reset').click(); });
+    await page.evaluate(() => { window.__csp = []; });
 
     ok('no console errors or warnings', errors.length === 0, errors.join(' | '));
     const csp = await page.evaluate(() => window.__csp);

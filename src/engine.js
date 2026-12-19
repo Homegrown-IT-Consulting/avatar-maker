@@ -214,10 +214,17 @@
     var ctx;
     try { ctx = document.createElement('canvas').getContext('2d'); } catch (e) { return null; }
     if (!ctx) return null;
-    return function (text, st) {
-      ctx.font = (st.italic ? 'italic ' : '') + (st.bold ? '700 ' : '400 ') + st.fontSize + 'px ' + st.family;
-      return ctx.measureText(text).width;
+    var font = function (st) { ctx.font = (st.italic ? 'italic ' : '') + (st.bold ? '700 ' : '400 ') + st.fontSize + 'px ' + st.family; };
+    var m = function (text, st) { font(st); return ctx.measureText(text).width; };
+    // the real ink box of the glyphs (what is actually painted, descenders and italic overhang included), relative to the
+    // centre of the text and to its baseline. Older browsers without actualBoundingBox keep the estimate in layout().
+    m.ink = function (text, st) {
+      font(st); ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+      var t = ctx.measureText(text);
+      if (typeof t.actualBoundingBoxAscent !== 'number') return null;
+      return { left: t.actualBoundingBoxLeft, right: t.actualBoundingBoxRight, ascent: t.actualBoundingBoxAscent, descent: t.actualBoundingBoxDescent };
     };
+    return m;
   }
 
   /* ------------------------------------------------------------ render */
@@ -248,6 +255,23 @@
     };
     var maxH = (o.shape === 'rounded' ? shorter * 0.9 : h * 0.86);
     var fits = function (size) { return measure(text, st(size)) <= maxW(size) + 0.01 && size * lineFactor <= maxH + 0.01; };
+    // With a measurer that reports the ink box, fit the glyphs that are really painted (a Q tail, a J hook, an italic
+    // overhang and the underline bar included) instead of estimating from the kind of letters. Ink scales linearly.
+    // CJK keeps the estimate: fallback CJK fonts differ per system (a host without one even measures a different glyph than
+    // it paints), and CJK has no descender or italic overhang problems worth the risk.
+    var cjk = /[\u1100-\u11ff\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\uff00-\uff60]|[\ud840-\ud87f]/.test(text);
+    var unit = !emoji && !cjk && measure.ink ? measure.ink(text, st(100)) : null;
+    if (unit) {
+      var tw = measure(text, st(100)) / 100, k = { l: unit.left / 100, r: unit.right / 100, a: unit.ascent / 100, d: unit.descent / 100 };
+      var half = o.underline ? tw / 2 : 0, barBottom = o.underline ? 0.17 : 0;   // the bar hangs 0.1 em under the baseline, 0.07 em thick
+      var R = shorter / 2;
+      fits = function (size) {
+        var xl = Math.max(k.l, half) * size, xr = Math.max(k.r, half) * size;       // distances left and right of the centre
+        var top = (0.35 - k.a) * size, bot = (0.35 + Math.max(k.d, barBottom)) * size;   // baseline sits 0.35 em under the centre
+        if (o.shape === 'rounded') return Math.max(Math.hypot(xl, top), Math.hypot(xl, bot), Math.hypot(xr, top), Math.hypot(xr, bot)) <= R * 0.92 + 0.01;
+        return xl <= w * 0.45 + 0.01 && xr <= w * 0.45 + 0.01 && -top <= h * 0.43 + 0.01 && bot <= h * 0.43 + 0.01;
+      };
+    }
     var size = fs;
     if (!fits(fs)) {                                           // largest size that fits (maxW shrinks as the size grows: bisect)
       var lo = 1, hi = fs;
