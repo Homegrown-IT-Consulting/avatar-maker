@@ -37,6 +37,11 @@ def read(rel):
 
 
 idx, app, headers = read("index.html"), read("app/index.html"), read("_headers")
+dl = read(f"download/{cfg['slug']}-v{version}.html")
+if re.search(r'(?:href|src)="(?:icons/|manifest)', dl):
+    errs.append("download copy points at files that are not in the download")
+if "AvatarEngine" not in dl:
+    errs.append("download copy is missing or has no engine")
 if len(idx.encode("utf-8")) > 2 * 1024 * 1024:
     errs.append("index.html is over 2 MB")
 for label, pat in (("version", re.escape(version)), ("changelog section", r'id="changelog"'),

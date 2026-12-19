@@ -8,9 +8,24 @@ Changes for the next release are collected under `## Unreleased`; the Release wo
 
 ### nl
 - Eerste versie: maak een avatar met initialen of een emoji, volledig in je eigen browser, zonder account en zonder dat er iets wordt geüpload.
+- Typ een naam of initialen; de tool kiest de letters, kapt lange tekst af en houdt de tekst binnen de vorm.
+- Kies kleuren, vorm (rond, vierkant, rechthoek), afmeting, lettergrootte en stijl (vet, cursief, onderstreept, hoofdletters).
+- Kies een emoji en de grootte ervan, of begin met een van de voorinstellingen voor initialen en emoji.
+- Live voorbeeld, ook op kleine formaten; download als PNG of SVG, kopieer de afbeelding of deel je instellingen met een link.
+- Beschikbaar in het Nederlands, Engels en Duits, met een lichte en een donkere weergave.
 
 ### en
 - First release: create an avatar from initials or an emoji, entirely in your own browser, with no account and no upload.
+- Type a name or initials; the tool picks the letters, cuts off long text and keeps the text inside the shape.
+- Choose colours, shape (rounded, square, rectangle), size, font size and style (bold, italic, underline, uppercase).
+- Pick an emoji and its size, or start from one of the presets for initials and emoji.
+- Live preview, also at small sizes; download as PNG or SVG, copy the image or share your settings with a link.
+- Available in Dutch, English and German, with a light and a dark theme.
 
 ### de
 - Erste Version: Erstelle einen Avatar aus Initialen oder einem Emoji, komplett in deinem eigenen Browser, ohne Konto und ohne Upload.
+- Gib einen Namen oder Initialen ein; das Tool wählt die Buchstaben, kürzt langen Text und hält den Text innerhalb der Form.
+- Wähle Farben, Form (rund, quadratisch, Rechteck), Größe, Schriftgröße und Stil (fett, kursiv, unterstrichen, Großbuchstaben).
+- Wähle ein Emoji samt Größe oder starte mit einer der Vorlagen für Initialen und Emoji.
+- Live-Vorschau, auch in kleinen Größen; Download als PNG oder SVG, Bild kopieren oder Einstellungen per Link teilen.
+- Verfügbar auf Niederländisch, Englisch und Deutsch, mit hellem und dunklem Design.

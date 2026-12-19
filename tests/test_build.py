@@ -46,12 +46,20 @@ class BuildTests(unittest.TestCase):
         r = run("scripts/check_site.py", self.out / "site")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
-    def test_download_equals_app_equals_release_asset(self):
+    def test_download_is_the_app_and_equals_the_release_asset(self):
         site, rel = self.out / "site", self.out / "release"
         name = f"avatar-maker-v{self.version}.html"
-        app = (site / "app/index.html").read_bytes()
-        self.assertEqual(app, (site / "download" / name).read_bytes())
-        self.assertEqual(app, (rel / name).read_bytes())
+        dl = (site / "download" / name).read_bytes()
+        self.assertEqual(dl, (rel / name).read_bytes())
+        # the download is the app page, except that it carries its icon inline and has no manifest link
+        app = (site / "app/index.html").read_text(encoding="utf-8")
+        text = dl.decode("utf-8")
+        self.assertNotIn('href="icons/', text)
+        self.assertNotIn("manifest.webmanifest", text)
+        self.assertIn('href="data:image/svg+xml;base64,', text)
+        import re
+        strip = lambda s: re.sub(r'<link rel="(?:icon|apple-touch-icon|manifest)"[^>]*>\n', "", s)
+        self.assertEqual(strip(app), strip(text))
 
     def test_checksums_match(self):
         site = self.out / "site"
@@ -99,6 +107,15 @@ class BuildTests(unittest.TestCase):
             mod.SRC = src
             with self.assertRaises(SystemExit):
                 mod.build_app()
+
+    def test_built_tool_is_one_self_contained_file(self):
+        app = (self.out / "site/app/index.html").read_text(encoding="utf-8")
+        for marker in ("AvatarEngine", "AvatarI18N", "data-hg-version", 'id="pv"'):
+            self.assertIn(marker, app)
+        self.assertNotIn("/*__", app)
+        self.assertEqual(app.count("<script>"), 2)          # theme init in <head> + the tool
+        self.assertNotRegex(app, r"<script[^>]+src=")
+        self.assertNotRegex(app, r"<link[^>]+rel=.stylesheet")
 
     def test_no_dev_files_published(self):
         files = {p.name for p in (self.out / "site").rglob("*") if p.is_file()}

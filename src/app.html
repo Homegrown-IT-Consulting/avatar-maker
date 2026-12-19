@@ -1,57 +1,318 @@
 <!DOCTYPE html>
-<html lang="nl">
+<html lang="nl" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="version" content="0.1.0">
 <meta name="release-date" content="2026-12-19">
 <meta name="color-scheme" content="light dark">
-<title>Avatar Maker</title>
+<meta name="description" content="Maak een avatar met initialen of een emoji, volledig in je eigen browser. Download als PNG of SVG.">
+<title>Avatar Maker: avatars met initialen of emoji</title>
 <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
+<script>
+(function () {
+  try {
+    var t = localStorage.getItem('avatar-maker-theme');
+    if (t !== 'light' && t !== 'dark') t = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', t);
+  } catch (e) {}
+})();
+</script>
 <style>
-:root{--bg:#f4f7fb;--card:#fff;--text:#0d1424;--sub:#47536a;--line:#d5dcea;--accent:#0b80b8}
-@media (prefers-color-scheme:dark){:root{--bg:#0d1424;--card:#16203a;--text:#eef2fa;--sub:#a9b4cc;--line:#2a3658;--accent:#4cb8e6}}
+:root{--bg:#f4f7fb;--card:#fff;--soft:#eef2f8;--text:#0d1424;--sub:#47536a;--line:#cfd7e6;--accent:#0b80b8;--accent-text:#fff;--danger:#b3261e;--ok:#1b6e3c;--focus:#0b80b8;--check1:#ffffff;--check2:#e3e8f0;color-scheme:light}
+:root[data-theme="dark"]{--bg:#0d1424;--card:#16203a;--soft:#1d2948;--text:#eef2fa;--sub:#a9b4cc;--line:#2d3b60;--accent:#4cb8e6;--accent-text:#0d1424;--danger:#ff8a80;--ok:#7bd99a;--focus:#4cb8e6;--check1:#1f2b4a;--check2:#18223d;color-scheme:dark}
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 html,body{margin:0}
-body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;display:flex;flex-direction:column}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;display:flex;flex-direction:column;line-height:1.45}
 a{color:var(--accent)}
-header.bar{display:flex;align-items:center;gap:10px;padding:12px 20px;background:var(--card);border-bottom:1px solid var(--line)}
-header.bar svg{width:28px;height:28px;flex:none}
-header.bar strong{font-size:1.05rem}
-main{flex:1;max-width:760px;width:100%;margin:0 auto;padding:32px 20px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px 22px}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+
+header.bar{display:flex;align-items:center;gap:10px;padding:10px 20px;background:var(--card);border-bottom:1px solid var(--line)}
+header.bar .brand{display:flex;align-items:center;gap:10px;color:inherit;text-decoration:none;white-space:nowrap;min-width:0}
+header.bar .brand svg{width:28px;height:28px;flex:none}
+header.bar .brand strong{font-size:1.05rem}
+header.bar .tools{margin-left:auto;display:flex;align-items:center;gap:8px}
+.langs{display:flex;gap:4px}
+.langs button,.icon-btn{display:flex;align-items:center;justify-content:center;min-width:40px;height:36px;line-height:1;letter-spacing:0;padding:2px 8px 0;background:var(--soft);border:1px solid var(--line);border-radius:8px;cursor:pointer;font-weight:600;font-size:.85rem}
+.langs button[aria-pressed="true"]{background:var(--accent);color:var(--accent-text);border-color:var(--accent)}
+.icon-btn{padding:0}
+.icon-btn svg{width:18px;height:18px}
+
+main{flex:1;width:100%;max-width:1100px;margin:0 auto;padding:20px}
+.app{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:20px;align-items:start}
+.controls{display:flex;flex-direction:column;gap:14px;min-width:0}
+fieldset{border:1px solid var(--line);border-radius:12px;background:var(--card);margin:0;padding:12px 14px 14px;min-width:0}
+legend{font-weight:700;padding:0 6px}
+.row{display:flex;flex-wrap:wrap;gap:12px 16px;align-items:flex-end}
+.row.top{margin-top:12px}
+.field{display:flex;flex-direction:column;gap:4px;min-width:0}
+.field.grow{flex:1 1 220px}
+.field label{font-size:.85rem;font-weight:600}
+.hint{font-size:.8rem;color:var(--sub);margin:2px 0 0}
+input[type=text],input[type=number],select{height:40px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);width:100%;min-width:0}
+input[type=number]{width:96px}
+input[type=color]{width:44px;height:40px;padding:2px;border:1px solid var(--line);border-radius:8px;background:var(--bg);cursor:pointer;flex:none}
+input[type=range]{width:100%;min-width:120px;accent-color:var(--accent)}
+.pair{display:flex;gap:8px;align-items:center}
+.pair input[type=text]{width:104px}
+input.bad{border-color:var(--danger)}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg.top{margin-top:12px}
+.seg label{display:flex;align-items:center;gap:6px;min-height:40px;padding:0 12px;background:var(--soft);border:1px solid var(--line);border-radius:8px;cursor:pointer;font-size:.9rem;font-weight:600}
+.seg input{accent-color:var(--accent);margin:0}
+.seg label:has(input:checked){background:var(--accent);color:var(--accent-text);border-color:var(--accent)}
+.seg label:has(input:focus-visible){outline:3px solid var(--focus);outline-offset:2px}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+.btns.top{margin-top:12px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--soft);cursor:pointer;font-weight:600}
+.btn.primary{background:var(--accent);color:var(--accent-text);border-color:var(--accent)}
+.btn:hover{filter:brightness(.96)}
+.presets{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}
+.preset{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0;padding:6px 4px;background:var(--soft);border:1px solid var(--line);border-radius:10px;cursor:pointer;font-size:.68rem;font-weight:600;text-align:center;line-height:1.15;overflow-wrap:anywhere;hyphens:auto}
+.preset img{width:48px;height:48px;display:block}
+.group-title{font-size:.85rem;font-weight:700;margin:10px 0 6px}
+.group-title:first-of-type{margin-top:0}
+.emojis{display:grid;grid-template-columns:repeat(auto-fill,minmax(40px,1fr));gap:4px;max-height:176px;overflow:auto;padding:4px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+.emojis button{height:40px;border:0;border-radius:8px;background:transparent;font-size:1.4rem;line-height:1;cursor:pointer;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
+.emojis button:hover{background:var(--soft)}
+.note{font-size:.85rem;margin:6px 0 0;min-height:1.2em}
+.note.warn{color:var(--danger)}
+.note.good{color:var(--ok)}
+
+.preview{position:sticky;top:12px;display:flex;flex-direction:column;gap:12px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.panel h2{font-size:1rem;margin:0 0 10px}
+.stage{display:flex;align-items:center;justify-content:center;min-height:200px;padding:16px;border-radius:10px;border:1px solid var(--line);background-color:var(--check1);background-image:linear-gradient(45deg,var(--check2) 25%,transparent 25%,transparent 75%,var(--check2) 75%),linear-gradient(45deg,var(--check2) 25%,transparent 25%,transparent 75%,var(--check2) 75%);background-size:16px 16px;background-position:0 0,8px 8px;overflow:hidden}
+.stage img{display:block;max-width:100%}
+.meta{font-size:.82rem;color:var(--sub);margin:8px 0 0;min-height:1.2em}
+.small-row{display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap}
+.small-row figure{margin:0;text-align:center;font-size:.72rem;color:var(--sub)}
+.small-row img{display:block;margin:0 auto 3px}
+.privacy{font-size:.82rem;color:var(--sub);margin:0}
+#status{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);max-width:90vw;padding:10px 16px;border-radius:10px;background:var(--text);color:var(--bg);font-weight:600;font-size:.9rem;box-shadow:0 4px 18px rgba(0,0,0,.25);z-index:20}
+#status:empty{display:none}
+
 footer.foot{border-top:1px solid var(--line);background:var(--card);padding:12px 20px;font-size:.85rem;color:var(--sub)}
-footer.foot .row{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;max-width:1100px;margin:0 auto}
+footer.foot .row{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;max-width:1060px;margin:0 auto}
 footer.foot .foot-hg{display:flex;align-items:center;gap:8px}
 footer.foot .hg-logo{width:18px;height:18px;flex:none}
 footer.foot details{flex-basis:100%}
 footer.foot summary{cursor:pointer}
-@media print{footer.foot{display:none}}
+footer.foot details p{margin:6px 0 0}
+
+@media (max-width:860px){
+  main{padding:12px}
+  .app{grid-template-columns:minmax(0,1fr)}
+  .preview{position:sticky;top:0;z-index:5;order:-1;gap:8px;background:var(--bg);padding:6px 0}
+  .preview .stage{min-height:0;padding:8px}
+  .preview .panel{padding:8px 10px}
+  .preview .panel h2{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+  .preview .meta{margin-top:4px}
+  .preview .extra{display:none}
+  header.bar{padding:8px 12px}
+}
+@media (max-width:420px){
+  header.bar .brand strong{font-size:.95rem}
+  .langs button,.icon-btn{min-width:36px;padding-left:4px;padding-right:4px}
+  fieldset{padding:10px}
+  input[type=number]{width:84px}
+}
+@media print{
+  header.bar,.controls,footer.foot,.preview .extra,#status{display:none!important}
+  .preview{position:static}
+  .stage{border:0;background:none}
+}
 </style>
 </head>
 <body id="top">
 <header class="bar">
+<a class="brand" href="#top">
 <svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><rect width="32" height="32" rx="7" fill="#0b80b8"/><circle cx="16" cy="12.5" r="4.6" fill="#fff"/><path d="M7 25.5c0-5 4-7.6 9-7.6s9 2.6 9 7.6z" fill="#fff"/></svg>
 <strong>Avatar Maker</strong>
+</a>
+<div class="tools">
+<div class="langs" role="group" data-i18n-aria="aria_lang" aria-label="Taal">
+<button type="button" data-lang="nl" aria-pressed="true">NL</button>
+<button type="button" data-lang="en" aria-pressed="false">EN</button>
+<button type="button" data-lang="de" aria-pressed="false">DE</button>
+</div>
+<button type="button" class="icon-btn" id="theme-btn" aria-pressed="false">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path id="theme-icon" d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z"/></svg>
+</button>
+</div>
 </header>
+
 <main>
-<div class="card">
-<h1>Avatar Maker</h1>
-<p>De tool wordt gebouwd. Hier komt de generator voor avatars met initialen of een emoji.</p>
+<noscript><p>Deze tool heeft JavaScript nodig. / This tool needs JavaScript. / Dieses Tool braucht JavaScript.</p></noscript>
+<div class="app">
+
+<div class="controls">
+
+<fieldset>
+<legend data-i18n="lg_mode">Wat wil je maken?</legend>
+<div class="seg">
+<label><input type="radio" name="mode" id="m-initials" value="initials" checked><span data-i18n="mode_initials">Initialen</span></label>
+<label><input type="radio" name="mode" id="m-emoji" value="emoji"><span data-i18n="mode_emoji">Emoji</span></label>
+</div>
+</fieldset>
+
+<fieldset>
+<legend data-i18n="lg_presets">Voorinstellingen</legend>
+<div class="group-title" data-i18n="presets_initials">Initialen-stijlen</div>
+<div class="presets" id="presets-initials"></div>
+<div class="group-title" data-i18n="presets_emoji">Emoji-voorbeelden</div>
+<div class="presets" id="presets-emoji"></div>
+</fieldset>
+
+<fieldset id="grp-initials">
+<legend data-i18n="lg_initials">Tekst</legend>
+<div class="row">
+<div class="field grow">
+<label for="f-text" data-i18n="lbl_text">Naam of initialen</label>
+<input type="text" id="f-text" maxlength="200" autocomplete="off" spellcheck="false" value="Jan de Vries">
+<p class="hint" data-i18n="hint_text">Met een spatie: de eerste letters van de naam. Zonder spatie: precies zoals getypt.</p>
+</div>
+</div>
+<div class="row top">
+<div class="field">
+<label for="f-derive" data-i18n="lbl_derive">Tekst lezen als</label>
+<select id="f-derive">
+<option value="auto" data-i18n="derive_auto">Automatisch</option>
+<option value="name" data-i18n="derive_name">Naam</option>
+<option value="asis" data-i18n="derive_asis">Initialen (zoals getypt)</option>
+</select>
+</div>
+<div class="field">
+<label for="f-length" data-i18n="lbl_length">Max. aantal letters</label>
+<div class="pair"><input type="range" id="r-length" min="1" max="4" step="1" value="2" tabindex="-1" aria-hidden="true"><input type="number" id="f-length" min="1" max="4" step="1" value="2"></div>
+</div>
+</div>
+<p class="hint" data-i18n="hint_length">Langere tekst wordt afgekapt.</p>
+<div class="seg top" role="group" data-i18n-aria="aria_style" aria-label="Tekststijl">
+<label><input type="checkbox" id="f-upper" checked><span data-i18n="lbl_upper">Hoofdletters</span></label>
+<label><input type="checkbox" id="f-bold"><span data-i18n="lbl_bold">Vet</span></label>
+<label><input type="checkbox" id="f-italic"><span data-i18n="lbl_italic">Cursief</span></label>
+<label><input type="checkbox" id="f-underline"><span data-i18n="lbl_underline">Onderstreept</span></label>
+</div>
+<div class="row top">
+<div class="field grow">
+<label for="f-fs"><span data-i18n="lbl_fontsize">Lettergrootte</span> (%)</label>
+<div class="pair"><input type="range" id="r-fs" min="10" max="100" step="1" value="42" tabindex="-1" aria-hidden="true"><input type="number" id="f-fs" min="10" max="100" step="1" value="42"></div>
+</div>
+</div>
+<div class="seg top"><label><input type="checkbox" id="f-autofit" checked><span data-i18n="lbl_autofit">Tekst automatisch passend maken</span></label></div>
+<p class="hint" data-i18n="hint_autofit">Verkleint de tekst zodat die binnen de vorm blijft.</p>
+</fieldset>
+
+<fieldset id="grp-emoji" hidden>
+<legend data-i18n="lg_emoji">Emoji</legend>
+<div class="row">
+<div class="field">
+<label for="f-emoji" data-i18n="lbl_emoji">Emoji</label>
+<input type="text" id="f-emoji" maxlength="32" autocomplete="off" spellcheck="false" style="width:120px;font-size:1.3rem">
+</div>
+<div class="field grow">
+<label for="f-es"><span data-i18n="lbl_emojisize">Emoji-grootte</span> (%)</label>
+<div class="pair"><input type="range" id="r-es" min="20" max="100" step="1" value="55" tabindex="-1" aria-hidden="true"><input type="number" id="f-es" min="20" max="100" step="1" value="55"></div>
+</div>
+</div>
+<p class="hint" data-i18n="hint_emoji">Typ of plak een emoji, of kies er een hieronder. Alleen de eerste emoji wordt gebruikt.</p>
+<div class="emojis" id="emoji-grid" role="group" data-i18n-aria="aria_emojis" aria-label="Kies een emoji"></div>
+</fieldset>
+
+<fieldset>
+<legend data-i18n="lg_colors">Kleuren</legend>
+<div class="row">
+<div class="field">
+<label for="f-bg-hex" data-i18n="lbl_bg">Achtergrondkleur</label>
+<div class="pair"><input type="color" id="f-bg" value="#0b80b8" data-i18n-aria="lbl_bg" aria-label="Achtergrondkleur"><input type="text" id="f-bg-hex" maxlength="7" autocomplete="off" spellcheck="false" value="#0b80b8"></div>
+</div>
+<div class="field" id="fld-fg">
+<label for="f-fg-hex" data-i18n="lbl_fg">Tekstkleur</label>
+<div class="pair"><input type="color" id="f-fg" value="#ffffff" data-i18n-aria="lbl_fg" aria-label="Tekstkleur"><input type="text" id="f-fg-hex" maxlength="7" autocomplete="off" spellcheck="false" value="#ffffff"></div>
+</div>
+</div>
+<div class="btns top">
+<button type="button" class="btn" id="b-fromname" data-i18n="btn_fromname">Kleur uit naam</button>
+<button type="button" class="btn" id="b-random" data-i18n="btn_random">Willekeurige kleuren</button>
+</div>
+<p class="note" id="contrast-note" aria-live="polite"></p>
+</fieldset>
+
+<fieldset>
+<legend data-i18n="lg_shape">Vorm en afmeting</legend>
+<div class="seg" role="group" data-i18n-aria="aria_shape" aria-label="Vorm">
+<label><input type="radio" name="shape" id="s-rounded" value="rounded" checked><span data-i18n="shape_rounded">Rond</span></label>
+<label><input type="radio" name="shape" id="s-square" value="square"><span data-i18n="shape_square">Vierkant</span></label>
+<label><input type="radio" name="shape" id="s-rect" value="rectangle"><span data-i18n="shape_rect">Rechthoek</span></label>
+</div>
+<div class="row top">
+<div class="field grow">
+<label for="f-size"><span id="lbl-size" data-i18n="lbl_size">Afmeting</span> (px)</label>
+<div class="pair"><input type="range" id="r-size" min="16" max="1024" step="1" value="256" tabindex="-1" aria-hidden="true"><input type="number" id="f-size" min="16" max="1024" step="1" value="256"></div>
+</div>
+<div class="field grow" id="fld-height" hidden>
+<label for="f-height"><span data-i18n="lbl_height">Hoogte</span> (px)</label>
+<div class="pair"><input type="range" id="r-height" min="16" max="1024" step="1" value="128" tabindex="-1" aria-hidden="true"><input type="number" id="f-height" min="16" max="1024" step="1" value="128"></div>
+</div>
+</div>
+</fieldset>
+
+<fieldset>
+<legend data-i18n="lg_output">Downloaden</legend>
+<div class="seg" role="group" data-i18n-aria="lbl_format" aria-label="Bestandsformaat">
+<label><input type="radio" name="format" id="o-png" value="png" checked><span>PNG</span></label>
+<label><input type="radio" name="format" id="o-svg" value="svg"><span>SVG</span></label>
+</div>
+<div class="btns top">
+<button type="button" class="btn primary" id="b-download"></button>
+<button type="button" class="btn" id="b-copy"></button>
+<button type="button" class="btn" id="b-link" data-i18n="btn_link">Kopieer link</button>
+<button type="button" class="btn" id="b-reset" data-i18n="btn_reset">Opnieuw beginnen</button>
+</div>
+</fieldset>
+
+</div>
+
+<aside class="preview" aria-labelledby="h-preview">
+<div class="panel">
+<h2 id="h-preview" data-i18n="h_preview">Voorbeeld</h2>
+<div class="stage" id="stage"><img id="pv" alt="" width="256" height="256"></div>
+<p class="meta" id="pv-meta"></p>
+<p class="note warn" id="pv-warn" aria-live="polite"></p>
+</div>
+<div class="panel extra">
+<h2 data-i18n="h_small">Op kleine formaten</h2>
+<div class="small-row" id="small-row"></div>
+</div>
+<p class="privacy extra" data-i18n="privacy">Alles gebeurt in je browser. Er wordt niets geüpload.</p>
+</aside>
+
 </div>
 </main>
+
+<div id="status" role="status" aria-live="polite"></div>
+
 <footer class="foot">
 <div class="row">
-<span class="foot-hg"><!--__HG_LOGO__--><a href="https://homegrown-it.cloud">Een tool van Homegrown IT Consulting</a></span>
+<span class="foot-hg"><!--__HG_LOGO__--><a href="https://homegrown-it.cloud" data-i18n="credit">Een tool van Homegrown IT Consulting</a></span>
 <span>v<span data-hg-version>0.1.0</span> · <span data-hg-date>2026-12-19</span> · <a href="https://avatar-maker.homegrown-it.cloud/#changelog">Changelog</a></span>
-<span>Licentie: EUPL-1.2 (open source)</span>
+<span data-i18n="lic_line">Licentie: EUPL-1.2 (open source)</span>
 <details>
-<summary>Licentie</summary>
-<p>Licentie: EUPL-1.2 (open source): vrij te gebruiken, te bestuderen, aan te passen en te delen onder die voorwaarden. De volledige tekst staat in <a href="https://avatar-maker.homegrown-it.cloud/LICENSE.txt">LICENSE.txt</a>.</p>
+<summary data-i18n="lic_summary">Licentie</summary>
+<p><span data-i18n="lic_text">Licentie: EUPL-1.2 (open source): vrij te gebruiken, te bestuderen, aan te passen en te delen onder die voorwaarden. De volledige tekst staat in</span> <a href="https://avatar-maker.homegrown-it.cloud/LICENSE.txt">LICENSE.txt</a>.</p>
 </details>
 </div>
 </footer>
+
+<script>
+/*__ENGINE__*/
+/*__I18N__*/
+/*__APP__*/
+</script>
 </body>
 </html>

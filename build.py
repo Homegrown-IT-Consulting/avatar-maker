@@ -8,7 +8,7 @@ Output (git-ignored dist/):
     index.html                   landing page
     app/index.html               the tool (one self-contained file)
     app/manifest.webmanifest, app/icons/*
-    download/avatar-maker-vX.Y.Z.html   the same bytes as app/index.html, for offline use
+    download/avatar-maker-vX.Y.Z.html   the same page for offline use (icon inlined, no manifest link)
     SHA256SUMS.txt, LICENSE.txt
     _headers                     Cloudflare Pages header rules (CSP hashes match THIS build)
   release/                       GitHub Release assets: the tool file, LICENSE.txt, SHA256SUMS.txt
@@ -96,17 +96,34 @@ def render_headers(version, csp_app, csp_index):
     return "\n".join(out)
 
 
+def standalone(app: bytes) -> bytes:
+    """The downloadable copy: the same page, but it must not point at files that only exist on the site
+    (icons, manifest). The icon is inlined as a data URI, the other two links are dropped."""
+    text = app.decode("utf-8")
+    svg = (SRC / "icons" / "icon.svg").read_bytes()
+    icon = '<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,' + base64.b64encode(svg).decode() + '">'
+    links = re.compile(r'<link rel="(?:icon|apple-touch-icon|manifest)"[^>]*>\n')
+    if len(links.findall(text)) != 3:
+        sys.exit("src/app.html: expected exactly three icon/manifest <link> lines")
+    text = links.sub("", text)
+    text = text.replace("</head>", icon + "\n</head>", 1)
+    return text.encode("utf-8")
+
+
 def build_app() -> bytes:
     page = (SRC / "app.html").read_text(encoding="utf-8")
-    engine = SRC / "engine.js"
-    if "/*__ENGINE__*/" in page:
-        if not engine.exists():
-            sys.exit("src/app.html wants /*__ENGINE__*/ but src/engine.js is missing")
-        code = engine.read_text(encoding="utf-8")
+    for marker, fname in (("ENGINE", "engine.js"), ("I18N", "i18n.js"), ("APP", "app.js")):
+        tag = f"/*__{marker}__*/"
+        if tag not in page:
+            continue
+        f = SRC / fname
+        if not f.exists():
+            sys.exit(f"src/app.html wants {tag} but src/{fname} is missing")
+        code = f.read_text(encoding="utf-8")
         for bad in ("</script", "<!--"):
             if bad in code.lower():
-                sys.exit(f"engine.js contains {bad!r}; cannot inline safely")
-        page = page.replace("/*__ENGINE__*/", code, 1)
+                sys.exit(f"{fname} contains {bad!r}; cannot inline safely")
+        page = page.replace(tag, code, 1)
     page = page.replace("<!--__HG_LOGO__-->", hg_logo("hg-logo", 18))
     for ph in ("__HG_LOGO__", "/*__"):
         if ph in page:
@@ -145,15 +162,17 @@ def main():
     rdir.mkdir(parents=True)
 
     app = build_app()
+    dl = standalone(app)
     landing = build_landing(version, date)
     lic = (ROOT / "LICENSE.txt").read_bytes()
     asset = f"{SLUG}-v{version}.html"
     app_sha = sha256(app)
-    sums = f"{app_sha}  {asset}\n{sha256(lic)}  LICENSE.txt\n"
+    dl_sha = sha256(dl)
+    sums = f"{dl_sha}  {asset}\n{sha256(lic)}  LICENSE.txt\n"
 
     (site / "index.html").write_bytes(landing)
     (site / "app/index.html").write_bytes(app)
-    (site / "download" / asset).write_bytes(app)
+    (site / "download" / asset).write_bytes(dl)
     (site / "SHA256SUMS.txt").write_text(sums, encoding="utf-8")
     (site / "LICENSE.txt").write_bytes(lic)
     for f in sorted((SRC / "icons").glob("*")):
@@ -178,7 +197,7 @@ def main():
         csp(inline_script_hashes(landing.decode("utf-8")), app=False)), encoding="utf-8")
 
     # release assets: the SAME bytes that are deployed
-    (rdir / asset).write_bytes(app)
+    (rdir / asset).write_bytes(dl)
     (rdir / "LICENSE.txt").write_bytes(lic)
     (rdir / "SHA256SUMS.txt").write_text(sums, encoding="utf-8")
     notes = subprocess.run([sys.executable, str(ROOT / "scripts/release.py"), "notes", "--version", version],
@@ -187,6 +206,7 @@ def main():
 
     print(f"{CFG['name']} v{version} ({date})")
     print(f"  app      {len(app) / 1024:.1f} KB  sha256 {app_sha}")
+    print(f"  download {len(dl) / 1024:.1f} KB  sha256 {dl_sha}")
     print(f"  output   {out}")
 
 
