@@ -7,7 +7,7 @@
 | UI texts: same keys and placeholders in NL/EN/DE, every used key exists, no dead keys | `node --test tests/i18n.test.js` | CI and locally |
 | SVG is well-formed XML | `tests/test_engine_svg.py` (renders a matrix with Node, parses with ElementTree) | CI and locally |
 | Real browsers: measureText, PNG export, pixels, text stays inside every shape | `python3 tests/browser_engine.py` | locally |
-| Real browsers: the built tool (all controls, presets, downloads, clipboard, share link, languages, theme, a11y basics, layout 320-1440 px) | `python3 tests/browser_ui.py` | locally |
+| Real browsers: the built tool (all controls, presets, downloads, clipboard, share link, languages, theme, a11y basics, layout 320-1440 px) and hardening (PNG pixels, bad input, CSP, keyboard) | `python3 tests/browser_ui.py` | locally |
 
 ## Browser tests (Chromium and Firefox, reported separately)
 
@@ -33,3 +33,27 @@ Needs a colour emoji font for the emoji checks (on the agent host: Noto Color Em
 
 Not covered: Safari (optional manual check on macOS), CJK glyph shapes on hosts without a CJK font (the fit test only
 needs a fallback font), real touch devices, screen readers.
+
+## Hardening checks (phase 4), both engines
+
+`tests/browser_ui.py` also runs `tests/browser/hardening_checks.js` in the page, in Chromium **and** Firefox:
+
+- **PNG pixels of what the Download button really produces:** size, nothing painted outside the circle, no holes in the
+  shape, exact background colour, text stays off the edge and is drawn. Matrix: 4 shapes (circle, square, wide and tall
+  rectangle) x 10 texts (wide letters, accents, descenders such as Q and J, CJK, Arabic) x 3 looks (bold/italic/underline,
+  font size 42-100 %), sizes 16 to 1024 px, and emoji (single, family, flag, skin tone, heart) in every shape.
+- **Bad input:** about 45 hostile share links (broken percent codes, `__proto__`, huge numbers, bad colours, script and
+  `onload` payloads, 100 000 characters), about 25 hostile texts (lone surrogates, RTL override, 500 combining marks,
+  `]]>`, NUL, 100 000 characters) and out-of-range values in every number field. After each one the SVG must be
+  well-formed XML without script, link or event-handler content, and the fields must stay in range. Typing 100 000
+  characters must answer within 1.5 s. Storage that refuses writes and a missing clipboard API must not raise errors.
+- **CSP is real:** the test server sends the headers of the built `_headers` file (the production Content-Security-Policy,
+  nosniff, referrer policy ...), plus `report-uri` to itself. A control request to the own origin must be blocked
+  (proves the policy is enforced, so "no violations" is not vacuous); any other violation, error response (404) or request
+  to another origin fails the run. The response headers are asserted on the real response.
+- **Keyboard with real key events** (Playwright keyboard in Chromium, WebDriver actions in Firefox): 110 Tab presses reach
+  at least 25 distinct controls, each with an accessible name and a visible focus indicator, and reach the footer;
+  Shift+Tab walks back.
+
+Known limits: the host has no CJK font, so the CJK edge check is skipped there (the check is skipped there); fitting CJK uses an
+estimate by design. Safari is not covered. The browser runs are local, not CI.
