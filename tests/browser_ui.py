@@ -52,6 +52,18 @@ def run_firefox(base, url, shots):
         r = wd(base, "POST", f"/session/{sid}/execute/async",
                {"script": "var cb=arguments[arguments.length-1];(" + code + ")().then(cb,function(e){cb({checks:0,failures:['fatal '+e]})})", "args": []})
         res["checks"] += r["checks"]; res["failures"] += r["failures"]
+        # 320 and 390 px: Firefox windows cannot be that narrow, so the app runs in an iframe of that width
+        # (media queries follow the iframe). Same checks as Chromium: overflow, header, preset labels, tap targets, sticky preview.
+        wd(base, "POST", f"/session/{sid}/window/rect", {"width": 1100, "height": 900})
+        wd(base, "POST", f"/session/{sid}/url", {"url": url.rsplit("/app/", 1)[0] + "/__narrow.html"})
+        wd(base, "POST", f"/session/{sid}/timeouts", {"script": 120000})
+        for r2 in wd(base, "POST", f"/session/{sid}/execute/async", {"script": NARROW_JS, "args": []}):
+            res["checks"] += 1
+            problems = [k for k, bad in (("overflow", r2["over"] > 0), ("header", r2["barOver"] > 0), ("preset label", r2["badLabels"]),
+                                         ("tap target", r2["small"]), ("preview too tall", r2["prevPct"] > 45), ("iframe width", r2["innerWidth"] != r2["w"])) if bad]
+            if problems:
+                res["failures"].append(f"narrow {r2['w']}px {r2['l']} {r2['v']}: " + ", ".join(problems))
+        wd(base, "POST", f"/session/{sid}/url", {"url": url})
         # overflow at several widths and languages (headless Firefox does not go below ~500 px)
         for w in (1440, 1100, 768, 600):
             wd(base, "POST", f"/session/{sid}/window/rect", {"width": w, "height": 900})
@@ -78,6 +90,24 @@ def run_firefox(base, url, shots):
     return res
 
 
+NARROW_JS = """var cb=arguments[arguments.length-1];
+var f=document.getElementById('f'),res=[];
+function wait(ms){return new Promise(function(r){setTimeout(r,ms)})}
+(async function(){
+ for (const w of [320,390]) { f.style.width=w+'px'; await wait(200);
+  for (const l of ['nl','en','de']) for (const v of ['initials','rect','emoji']) {
+   var d=f.contentDocument, W=f.contentWindow;
+   d.querySelector('.langs button[data-lang="'+l+'"]').click(); d.getElementById('b-reset').click();
+   if(v==='rect') d.getElementById('s-rect').click(); if(v==='emoji') d.getElementById('m-emoji').click();
+   await wait(80);
+   var de=d.documentElement, bar=d.querySelector('header.bar'), pv=d.querySelector('.preview').getBoundingClientRect();
+   var bad=Array.from(d.querySelectorAll('.preset')).filter(function(p){var s=p.querySelector('span'),r=d.createRange();r.selectNodeContents(s);var pr=p.getBoundingClientRect(),sr=s.getBoundingClientRect();return sr.right>pr.right-2||sr.left<pr.left+2||r.getClientRects().length>s.textContent.trim().split(/\\\\s+/).length}).length;
+   var small=Array.from(d.querySelectorAll('.langs button,#theme-btn,.btn,.preset')).filter(function(b){return b.getBoundingClientRect().height<36}).length;
+   res.push({w:w,innerWidth:W.innerWidth,l:l,v:v,over:de.scrollWidth-de.clientWidth,barOver:bar.scrollWidth-bar.clientWidth,prevPct:Math.round(pv.height/f.clientHeight*100),badLabels:bad,small:small});
+  }}
+ cb(res);})();"""
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--chromium", default="/usr/bin/chromium")
@@ -89,6 +119,7 @@ def main():
         b = subprocess.run([sys.executable, str(ROOT / "build.py"), "--out", str(out)], capture_output=True, text=True)
         if b.returncode:
             sys.exit("build failed: " + b.stdout + b.stderr)
+        (out / "site" / "__narrow.html").write_text('<!doctype html><body style="margin:0"><iframe id="f" src="app/" style="border:0;width:320px;height:800px"></iframe></body>')
         srv = serve(out / "site")
         url = f"http://127.0.0.1:{srv.server_address[1]}/app/"
         runs = [("chromium", lambda: run_chromium(a.chromium, url, a.shots))]

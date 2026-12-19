@@ -37,7 +37,7 @@
       credit: 'Een tool van Homegrown IT Consulting',
       lic_line: 'Licentie: EUPL-1.2 (open source)', lic_summary: 'Licentie',
       lic_text: 'Licentie: EUPL-1.2 (open source): vrij te gebruiken, te bestuderen, aan te passen en te delen onder die voorwaarden. De volledige tekst staat in',
-      p_ocean: 'Oceaan', p_forest: 'Bos', p_sunset: 'Zonsondergang', p_graphite: 'Grafiet', p_lavender: 'Lavendel', p_contrast: 'Hoog contrast', p_rose: 'Roze', p_sand: 'Zand',
+      p_ocean: 'Oceaan', p_forest: 'Bos', p_sunset: 'Avondrood', p_graphite: 'Grafiet', p_lavender: 'Lavendel', p_contrast: 'Hoog contrast', p_rose: 'Roze', p_sand: 'Zand',
       e_fox: 'Vos', e_panda: 'Panda', e_rocket: 'Raket', e_sprout: 'Kiem', e_headphones: 'Koptelefoon', e_flame: 'Vlam', e_star: 'Ster', e_octopus: 'Octopus'
     },
     en: {

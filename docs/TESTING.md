@@ -26,7 +26,7 @@ python3 tests/browser_engine.py --firefox-driver http://127.0.0.1:4444
 Chromium: real downloads (PNG signature and size, SVG), keyboard path, console errors, CSP violations, requests to other
 origins and horizontal overflow at 320/390/768/1100/1440 px in NL/EN/DE for initials, rectangle and emoji mode;
 `--shots DIR` saves screenshots for a visual check. Firefox runs the same in-page checks plus overflow at 1440-600 px
-(headless Firefox cannot go below about 500 px, so 320/390 px is Chromium only).
+plus 320 and 390 px in NL/EN/DE: a Firefox window cannot be narrower than about 500 px, so there the app runs in an iframe of that width (its media queries follow the iframe).
 
 Needs a colour emoji font for the emoji checks (on the agent host: Noto Color Emoji in `/opt/data/.fonts`).
 `tests/browser/sheet.html` is a contact sheet for a visual check (open it through a local web server at the repo root).
