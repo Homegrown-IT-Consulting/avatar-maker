@@ -1,0 +1,10 @@
+{
+  "name": "Avatar Maker",
+  "slug": "avatar-maker",
+  "tool_file": "src/app.html",
+  "stamp": ["src/app.html"],
+  "license": "EUPL-1.2",
+  "landing_url": "https://avatar-maker.homegrown-it.cloud/",
+  "pages_project": "avatar-maker",
+  "paid": false
+}
