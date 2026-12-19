@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>engine contact sheet (manual look check)</title>
+<style>body{margin:12px;font:12px system-ui;background:#e9edf3}.g{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end}figure{margin:0;text-align:center}</style>
+<div class="g" id="g"></div>
+<script src="/src/engine.js"></script>
+<script>
+const E = AvatarEngine, g = document.getElementById('g');
+const cases = [
+  { text: 'Jan de Vries' }, { text: 'Jan de Vries', shape: 'square', background: '#1b5e20', bold: true },
+  { text: 'Ada Lovelace', shape: 'rectangle', size: 240, height: 100, background: '#6a1b9a', italic: true },
+  { text: 'Wim Wijnand Wouters', length: 4, bold: true, background: '#b71c1c' },
+  { text: 'JD', underline: true, background: '#263238' }, { text: 'jan jansen', uppercase: false, background: '#ef6c00' },
+  { text: '\u674e\u5c0f\u9f8d', background: '#37474f' }, { text: 'Zoe', fontSize: 100, background: '#00695c' },
+  { mode: 'emoji', emoji: '\u{1F98A}', background: '#ffe0b2' }, { mode: 'emoji', emoji: '\u{1F680}', shape: 'square', background: '#0d1424', emojiSize: 70 },
+  { mode: 'emoji', emoji: '\u{1F431}', shape: 'rectangle', size: 240, height: 100, background: '#c8e6c9' },
+  { mode: 'emoji', emoji: '\u{1F468}\u200D\u{1F469}\u200D\u{1F467}', emojiSize: 100, background: '#bbdefb' },
+  { text: 'MM', size: 64, fontSize: 60, bold: true }, { text: 'AB', size: 32 }, { text: 'AB', size: 16, fontSize: 60 },
+];
+for (const o of cases) {
+  const r = E.render(Object.assign({ size: 160 }, o));
+  const f = document.createElement('figure');
+  f.innerHTML = r.svg + '<figcaption>' + (r.fitted ? 'fitted ' : '') + r.fontSize + 'px</figcaption>';
+  g.appendChild(f);
+}
+document.title = 'ready';
+</script>

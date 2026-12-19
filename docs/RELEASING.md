@@ -16,7 +16,7 @@ Avatar Maker is free software (EUPL-1.2). `build.py` builds the tool, the landin
 | `build.py` | tool + landing + release assets + checksums + release notes + CSP headers into `dist/` |
 | `.github/workflows/release.yml` | create a new version, or redeploy an existing one |
 | `.github/workflows/deploy-landing.yml` | PR checks; deploy of the site on push to `main` |
-| `tests/test_build.py` | fast tests (stdlib), run in CI |
+| `tests/test_*.py`, `tests/engine.test.js` | fast tests (Python stdlib + Node), run in CI; browser tests: `docs/TESTING.md` |
 
 Version and date in the tool: `src/app.html` carries `data-hg-version` / `data-hg-date` elements and
 `<meta name="version">` / `<meta name="release-date">`. `scripts/release.py stamp` writes them (the release workflow
@@ -59,7 +59,8 @@ Locally, before opening a PR:
 
 ```bash
 python3 scripts/release.py check
-python3 -m unittest discover -s tests -p "test_build.py" -v
+python3 -m unittest discover -s tests -p "test_*.py" -v
+node --test tests/engine.test.js
 python3 build.py && python3 scripts/check_site.py dist/site
 ```
 
