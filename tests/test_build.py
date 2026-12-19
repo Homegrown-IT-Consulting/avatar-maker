@@ -72,6 +72,34 @@ class BuildTests(unittest.TestCase):
         self.assertIn('id="changelog"', page)
         self.assertIn('<body id="top">', page)
 
+    def test_engine_is_inlined_at_the_marker(self):
+        import importlib.util, shutil
+        spec = importlib.util.spec_from_file_location("hgbuild", ROOT / "build.py")
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        with tempfile.TemporaryDirectory() as d:
+            src = pathlib.Path(d)
+            shutil.copy(ROOT / "src/engine.js", src / "engine.js")
+            shutil.copy(ROOT / "src/hg-logo.svg", src / "hg-logo.svg")
+            (src / "app.html").write_text("<html><body><!--__HG_LOGO__--><script>/*__ENGINE__*/\nwindow.x=1;</script></body></html>", encoding="utf-8")
+            mod.SRC = src
+            page = mod.build_app().decode("utf-8")
+        self.assertIn("globalThis.AvatarEngine", page.replace("root.AvatarEngine", "globalThis.AvatarEngine"))
+        self.assertNotIn("/*__", page)
+        self.assertNotIn("__HG_LOGO__", page)
+
+    def test_engine_marker_without_engine_file_fails(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("hgbuild2", ROOT / "build.py")
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        with tempfile.TemporaryDirectory() as d:
+            src = pathlib.Path(d)
+            (src / "app.html").write_text("<script>/*__ENGINE__*/</script>", encoding="utf-8")
+            mod.SRC = src
+            with self.assertRaises(SystemExit):
+                mod.build_app()
+
     def test_no_dev_files_published(self):
         files = {p.name for p in (self.out / "site").rglob("*") if p.is_file()}
         for bad in ("build.py", "tool.json", "VERSION", "CHANGELOG.md", "release.py"):

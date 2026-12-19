@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>engine browser test</title>
+<pre id="result">running</pre>
+<script src="/src/engine.js"></script>
+<script>
+(async function () {
+  const E = AvatarEngine, out = { checks: [], failures: [], env: { ua: navigator.userAgent } };
+  const ok = (name, cond, info) => { out.checks.push(name); if (!cond) out.failures.push(name + (info ? ': ' + info : '')); };
+
+  async function pixels(result, scale) {
+    const blob = await E.toPngBlob(result, scale);
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    const bmp = await createImageBitmap(blob);
+    const c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height;
+    const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(bmp, 0, 0);
+    return { bytes, w: bmp.width, h: bmp.height, data: x.getImageData(0, 0, bmp.width, bmp.height).data, type: blob.type };
+  }
+  const px = (p, x, y) => { const i = (y * p.w + x) * 4; return [p.data[i], p.data[i + 1], p.data[i + 2], p.data[i + 3]]; };
+  const near = (a, b, t) => Math.abs(a[0] - b[0]) <= t && Math.abs(a[1] - b[1]) <= t && Math.abs(a[2] - b[2]) <= t;
+  const hex = (h) => [1, 3, 5].map(i => parseInt(h.substr(i, 2), 16));
+
+  // 1. measurer
+  const meas = E.canvasMeasurer();
+  ok('canvas measurer exists', typeof meas === 'function');
+  if (meas) {
+    const st = { fontSize: 100, bold: false, italic: false, family: E.TEXT_FONT };
+    ok('measure: W wider than I', meas('WWWW', st) > meas('IIII', st) * 1.5, meas('WWWW', st) + ' vs ' + meas('IIII', st));
+    ok('measure: bold not narrower', meas('Hello', Object.assign({}, st, { bold: true })) >= meas('Hello', st) - 0.01);
+  }
+
+  // 2. standalone SVG parses as XML
+  for (const text of ['Jan de Vries', '"><b>&\'', '\u674e\u5c0f', '']) {
+    const r = E.render({ text, derive: 'asis' });
+    const doc = new DOMParser().parseFromString(r.svg, 'image/svg+xml');
+    ok('svg parses: ' + JSON.stringify(text), !doc.querySelector('parsererror') && doc.documentElement.localName === 'svg');
+  }
+
+  // 3. PNG export: size, signature, corners, colours, scale
+  const bg = '#0b80b8', fg = '#ffffff';
+  for (const shape of ['rounded', 'square', 'rectangle']) {
+    for (const scale of [1, 2]) {
+      const r = E.render({ text: 'Jan Doe', shape, size: 200, height: 80, background: bg, color: fg });
+      const p = await pixels(r, scale);
+      const tag = shape + ' x' + scale;
+      ok('png signature ' + tag, p.bytes[0] === 0x89 && p.bytes[1] === 0x50 && p.bytes[2] === 0x4e && p.bytes[3] === 0x47 && p.type === 'image/png');
+      ok('png size ' + tag, p.w === r.width * scale && p.h === r.height * scale, p.w + 'x' + p.h);
+      const corner = px(p, 0, 0);
+      if (shape === 'rounded') ok('rounded corner transparent ' + tag, corner[3] === 0, corner.join(','));
+      else ok('corner = background ' + tag, corner[3] === 255 && near(corner, hex(bg), 2), corner.join(','));
+      const mid = px(p, Math.floor(p.w * 0.04) + (shape === 'rounded' ? Math.floor(p.w * 0.46) : 2), Math.floor(p.h / 2));
+      let textPx = 0;
+      for (let i = 0; i < p.data.length; i += 4) if (p.data[i + 3] === 255 && near([p.data[i], p.data[i + 1], p.data[i + 2]], hex(fg), 30)) textPx++;
+      ok('text pixels present ' + tag, textPx > 20, String(textPx));
+    }
+  }
+
+  // 4. text never leaves the shape (measured on real pixels)
+  const strings = ['WWWW', 'MMMM', 'Wim Wijnand Wouters Willemsen', 'IIII', '\u674e\u5c0f\u9f8d\u8eab', 'ABCD'];
+  let cases = 0;
+  for (const shape of ['rounded', 'square', 'rectangle']) for (const length of [1, 2, 4]) for (const size of [48, 200]) for (const text of strings) {
+    const r = E.render({ text, length, size, height: Math.max(16, Math.round(size / 3)), shape, fontSize: 100, bold: true, underline: length === 2, derive: 'asis', background: '#000000', color: '#ffffff' });
+    const p = await pixels(r, 1);
+    let bad = 0, n = 0, minX = 1e9, maxX = -1;
+    const cx = p.w / 2, cy = p.h / 2, rad = p.w / 2;
+    for (let y = 0; y < p.h; y++) for (let x = 0; x < p.w; x++) {
+      const v = px(p, x, y);
+      if (v[3] < 255 || v[0] < 128) continue;           // transparent corner or background (black): not text
+      n++; minX = Math.min(minX, x); maxX = Math.max(maxX, x);
+      if (shape === 'rounded') { if (Math.hypot(x + 0.5 - cx, y + 0.5 - cy) > rad - 0.5) bad++; }
+      else if (x < 1 || y < 1 || x > p.w - 2 || y > p.h - 2) bad++;
+    }
+    cases++;
+    ok(`inside shape: ${shape} L${length} S${size} ${JSON.stringify(text)} fs=${r.fontSize}`, bad === 0 && n > 0, `outside=${bad} text px=${n}`);
+    if (shape !== 'rounded') ok(`margin: ${shape} L${length} S${size} ${JSON.stringify(text)}`, minX >= p.w * 0.04 && maxX <= p.w * 0.96, `x ${minX}..${maxX} of ${p.w}`);
+  }
+  out.cases = cases;
+
+  // 5. underline adds pixels, italic changes pixels
+  const count = async (o) => { const p = await pixels(E.render(Object.assign({ text: 'Jan Doe', size: 200, background: '#000000', color: '#ffffff' }, o)), 1); let n = 0; for (let i = 0; i < p.data.length; i += 4) if (p.data[i] > 128 && p.data[i + 3] === 255) n++; return n; };
+  const base = await count({}), under = await count({ underline: true }), bold = await count({ bold: true });
+  ok('underline adds pixels', under > base, base + ' -> ' + under);
+  // the underline is one unbroken line across the whole text, also under a letter with a descender (J)
+  {
+    const p = await pixels(E.render({ text: 'JD', size: 200, background: '#000000', color: '#ffffff', underline: true }), 1);
+    let minX = 1e9, maxX = -1, longest = 0;
+    for (let y = 0; y < p.h; y++) {
+      let run = 0;
+      for (let x = 0; x < p.w; x++) {
+        const v = px(p, x, y);
+        const on = v[3] === 255 && v[0] > 128;
+        if (on) { run++; minX = Math.min(minX, x); maxX = Math.max(maxX, x); longest = Math.max(longest, run); } else run = 0;
+      }
+    }
+    ok('underline spans the whole text', longest >= (maxX - minX) * 0.9, 'longest run ' + longest + ' of text width ' + (maxX - minX));
+  }
+  ok('bold adds pixels', bold > base, base + ' -> ' + bold);
+
+  // 6. emoji (needs a colour emoji font on the machine: reported as a separate check)
+  const er = E.render({ mode: 'emoji', emoji: '\u{1F98A}', size: 200, background: '#ffffff' });
+  const ep = await pixels(er, 1);
+  let coloured = 0;
+  for (let i = 0; i < ep.data.length; i += 4) if (ep.data[i + 3] === 255 && (Math.abs(ep.data[i] - ep.data[i + 1]) > 40 || Math.abs(ep.data[i + 1] - ep.data[i + 2]) > 40)) coloured++;
+  ok('emoji renders in colour (emoji font present)', coloured > 500, 'coloured px ' + coloured);
+  let eminX = 1e9, emaxX = -1, eminY = 1e9, emaxY = -1;
+  for (let y = 0; y < ep.h; y++) for (let x = 0; x < ep.w; x++) { const v = px(ep, x, y); if (v[3] === 255 && (v[0] < 235 || v[1] < 235 || v[2] < 235)) { eminX = Math.min(eminX, x); emaxX = Math.max(emaxX, x); eminY = Math.min(eminY, y); emaxY = Math.max(emaxY, y); } }
+  out.emojiBox = [eminX, eminY, emaxX, emaxY];
+  const ecx = (eminX + emaxX) / 2, ecy = (eminY + emaxY) / 2;
+  ok('emoji centred', Math.abs(ecx - ep.w / 2) < ep.w * 0.06 && Math.abs(ecy - ep.h / 2) < ep.h * 0.08, 'centre ' + ecx + ',' + ecy);
+
+  // 7. extremes
+  for (const size of [16, 1024]) {
+    const p = await pixels(E.render({ text: 'JD', size }), 1);
+    ok('size ' + size + ' exports', p.w === size && p.h === size);
+  }
+  const big = await pixels(E.render({ text: 'JD', size: 1024 }), 8);
+  ok('scale is capped at 4096 px', big.w <= 4096, String(big.w));
+
+  const el = document.getElementById('result');
+  el.textContent = JSON.stringify({ checks: out.checks.length, cases: out.cases, failures: out.failures, emojiBox: out.emojiBox, ua: out.env.ua });
+  el.dataset.done = '1';
+})().catch(e => { document.getElementById('result').textContent = JSON.stringify({ fatal: String(e && e.stack || e) }); document.getElementById('result').dataset.done = '1'; });
+</script>

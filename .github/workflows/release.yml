@@ -126,7 +126,10 @@ jobs:
           python3 scripts/release.py check --tag "$TAG"
 
       - name: Unit tests
-        run: python3 -m unittest discover -s tests -p "test_build.py" -v
+        run: python3 -m unittest discover -s tests -p "test_*.py" -v
+
+      - name: Engine tests
+        run: node --test tests/engine.test.js
 
       - name: Build
         run: python3 build.py
