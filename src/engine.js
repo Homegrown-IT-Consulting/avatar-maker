@@ -257,10 +257,9 @@
     var fits = function (size) { return measure(text, st(size)) <= maxW(size) + 0.01 && size * lineFactor <= maxH + 0.01; };
     // With a measurer that reports the ink box, fit the glyphs that are really painted (a Q tail, a J hook, an italic
     // overhang and the underline bar included) instead of estimating from the kind of letters. Ink scales linearly.
-    // CJK keeps the estimate: fallback CJK fonts differ per system (a host without one even measures a different glyph than
-    // it paints), and CJK has no descender or italic overhang problems worth the risk.
-    var cjk = /[\u1100-\u11ff\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\uff00-\uff60]|[\ud840-\ud87f]/.test(text);
-    var unit = !emoji && !cjk && measure.ink ? measure.ink(text, st(100)) : null;
+    // CJK uses it too: fallback CJK fonts differ per system (Noto, WenQuanYi, Droid ...) and their ink reaches past the 1.3 em
+    // estimate in some of them, so only the painted box is reliable. Emoji keeps the estimate (colour glyph boxes differ).
+    var unit = !emoji && measure.ink ? measure.ink(text, st(100)) : null;
     if (unit) {
       var tw = measure(text, st(100)) / 100, k = { l: unit.left / 100, r: unit.right / 100, a: unit.ascent / 100, d: unit.descent / 100 };
       var half = o.underline ? tw / 2 : 0, barBottom = o.underline ? 0.17 : 0;   // the bar hangs 0.1 em under the baseline, 0.07 em thick
