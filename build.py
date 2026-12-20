@@ -17,7 +17,7 @@ Output (git-ignored dist/):
 The build is reproducible: same inputs -> byte-identical files (so checksums are stable).
 Placeholders in src/app.html: <!--__HG_LOGO__--> (Homegrown mark) and /*__ENGINE__*/ (src/engine.js, once it exists).
 """
-import argparse, base64, hashlib, json, pathlib, re, shutil, subprocess, sys
+import argparse, base64, hashlib, html, json, pathlib, re, shutil, subprocess, sys
 
 ROOT = pathlib.Path(__file__).resolve().parent
 SRC = ROOT / "src"
@@ -131,12 +131,61 @@ def build_app() -> bytes:
     return page.encode("utf-8")
 
 
-def build_landing(version, date):
+def render_nl(t, S):
+    """Dutch is rendered into the markup (works without JavaScript, good for search); NL/EN/DE also ship as JSON."""
+    def need(key):
+        if key not in S:
+            sys.exit(f"landing template uses unknown string key {key!r}")
+        return S[key]
+
+    def fill_text(m):
+        txt = need(m.group(3))
+        if m.group(3) == "dl_btn":
+            txt = txt.replace("{file}", re.search(r'data-file="([^"]*)"', m.group(1)).group(1))
+        return m.group(1) + html.escape(txt, quote=False) + m.group(4)
+    t = re.sub(r'(<(\w+)\b[^>]*\sdata-t="([^"]+)"[^>]*>)(</\2>)', fill_text, t)
+
+    def fill_html(m):                                   # keys ending in _h hold HTML; the changelog is filled via {{CHANGELOG}}
+        if m.group(3) == "changelog_h":
+            return m.group(0)
+        return m.group(1) + need(m.group(3)) + m.group(5)
+    t = re.sub(r'(<(\w+)\b[^>]*\sdata-th="([^"]+)"[^>]*>)(.*?)(</\2>)', lambda m: fill_html(m) if False else
+               (m.group(0) if m.group(3) == "changelog_h" else m.group(1) + need(m.group(3)) + m.group(5)), t, flags=re.S)
+
+    def fill_attr(m):
+        add = ""
+        for pair in m.group(3).split(";"):
+            name, key = pair.split(":")
+            add += f' {name}="{html.escape(need(key), quote=True)}"'
+        return f'<{m.group(1)}{m.group(2)} data-ta="{m.group(3)}"{add}{m.group(4)}>'      # keep data-ta: the script re-applies it per language
+    return re.sub(r'<(\w+)([^>]*?)\sdata-ta="([^"]+)"([^>]*)>', fill_attr, t)
+
+
+def build_landing(version, date, dl_file, dl_sha):
+    sys.path.insert(0, str(SRC / "site"))
+    from strings import STRINGS
+    keys = set(STRINGS["nl"])
+    for lg in ("en", "de"):
+        if set(STRINGS[lg]) != keys:
+            sys.exit(f"landing strings {lg}: key mismatch vs nl: {sorted(keys ^ set(STRINGS[lg]))}")
+    data = {lg: dict(STRINGS[lg], changelog_h=release.changelog_html(lg)) for lg in ("nl", "en", "de")}
     t = (SRC / "site" / "template.html").read_text(encoding="utf-8")
-    vals = {"VERSION": version, "DATE": date, "CHANGELOG": release.changelog_html("nl"), "HG_LOGO": hg_logo("hg-logo", 20)}
+    S = data["nl"]
+    t = render_nl(t, S)
+    vals = {"VERSION": version, "DATE": date, "CHANGELOG": S["changelog_h"], "HG_LOGO": hg_logo("hg-logo", 20),
+            "TITLE": html.escape(S["title"], quote=True), "DESCRIPTION": html.escape(S["description"], quote=True),
+            "DL_FILE": dl_file, "DL_SHA": dl_sha, "MINI_DEFAULT": html.escape(S["mini_default"], quote=True)}
     for k, v in vals.items():
         t = t.replace("{{" + k + "}}", v)
-    left = re.findall(r"\{\{[A-Z_]+\}\}", t)
+    js_json = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/").replace("<!--", "<\\!--")
+    t = t.replace("{{I18N_JSON}}", js_json)
+    for marker, fname in (("ENGINE", SRC / "engine.js"), ("LANDING", SRC / "site" / "landing.js")):
+        code = fname.read_text(encoding="utf-8")
+        for bad in ("</script", "<!--"):
+            if bad in code.lower():
+                sys.exit(f"{fname.name} contains {bad!r}; cannot inline safely")
+        t = t.replace(f"/*__{marker}__*/", code, 1)
+    left = re.findall(r"\{\{[A-Z_]+\}\}|/\*__[A-Z]+__\*/", t)
     if left:
         sys.exit(f"unfilled placeholders in the landing page: {sorted(set(left))}")
     return t.encode("utf-8")
@@ -163,11 +212,11 @@ def main():
 
     app = build_app()
     dl = standalone(app)
-    landing = build_landing(version, date)
     lic = (ROOT / "LICENSE.txt").read_bytes()
     asset = f"{SLUG}-v{version}.html"
     app_sha = sha256(app)
     dl_sha = sha256(dl)
+    landing = build_landing(version, date, asset, dl_sha)
     sums = f"{dl_sha}  {asset}\n{sha256(lic)}  LICENSE.txt\n"
 
     (site / "index.html").write_bytes(landing)
