@@ -8,7 +8,7 @@
 | SVG is well-formed XML | `tests/test_engine_svg.py` (renders a matrix with Node, parses with ElementTree) | CI and locally |
 | Real browsers: measureText, PNG export, pixels, text stays inside every shape | `python3 tests/browser_engine.py` | CI (`browser-tests.yml`) and locally |
 | Real browsers: the built tool (all controls, presets, downloads, clipboard, share link, languages, theme, a11y basics, layout 320-1440 px) and hardening (PNG pixels, bad input, CSP, keyboard) | `python3 tests/browser_ui.py` | CI (`browser-tests.yml`) and locally |
-| Real browsers: the landing page (content, mini generator, languages, layout 320-1440 px, nav, anchors) | `python3 tests/browser_landing.py` | locally |
+| Real browsers: the landing page (content, mini generator, languages, layout 320-1440 px, nav, anchors) | `python3 tests/browser_landing.py` | CI (`browser-tests.yml`) and locally |
 
 ## Browser tests (Chromium and Firefox, reported separately)
 
@@ -37,7 +37,7 @@ the host), real touch devices, screen readers.
 
 ## Browser tests in CI
 
-`.github/workflows/browser-tests.yml` ("Browser tests") runs `tests/browser_engine.py` and `tests/browser_ui.py` on every pull
+`.github/workflows/browser-tests.yml` ("Browser tests") runs `tests/browser_engine.py`, `tests/browser_ui.py` and `tests/browser_landing.py` on every pull
 request, on every push to `main` and on manual dispatch (Actions > Browser tests > Run workflow). It uses the runner's
 `ubuntu-24.04` image:
 
@@ -48,7 +48,7 @@ request, on every push to `main` and on manual dispatch (Actions > Browser tests
 - Fonts: `fonts-noto-color-emoji` (the emoji checks need a colour emoji font) and `fonts-noto-core`; the job fails when the
   emoji font is missing. The CJK checks run only when the host has a CJK font (the runner image has one).
 - Each suite is its own step and prints one result line per engine, so Chromium and Firefox are reported separately in the log.
-  The step fails when either engine reports a failure. `tests/browser_landing.py` is not part of CI yet.
+  The step fails when either engine reports a failure.
 
 To reproduce a CI failure locally, run the same two commands as the workflow (see "Browser tests" above); on the agent host run
 them with `env -u XDG_CONFIG_HOME` so the emoji font config is found.

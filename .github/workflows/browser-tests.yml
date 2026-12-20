@@ -1,4 +1,4 @@
-# Browser tests: tests/browser_engine.py and tests/browser_ui.py in real Chromium (Chrome on the runner)
+# Browser tests: tests/browser_engine.py, tests/browser_ui.py and tests/browser_landing.py in real Chromium (Chrome on the runner)
 # and Firefox (geckodriver on the runner). Each engine is reported separately in the log of each step.
 #   pull request   -> run both suites
 #   push to main   -> run both suites (keeps main green)
@@ -78,6 +78,13 @@ jobs:
           set -o pipefail
           python3 tests/browser_ui.py --chromium "$CHROMIUM" --firefox-driver http://127.0.0.1:4444 2>&1 | tee "$RUNNER_TEMP/ui.log" \
             || { echo "::error title=UI tests failed::$(tail -c 1500 "$RUNNER_TEMP/ui.log" | sed ':a;N;$!ba;s/\n/%0A/g')"; exit 1; }
+
+      - name: Landing page tests (Chromium + Firefox)
+        if: ${{ !cancelled() }}
+        run: |
+          set -o pipefail
+          python3 tests/browser_landing.py --chromium "$CHROMIUM" --firefox-driver http://127.0.0.1:4444 2>&1 | tee "$RUNNER_TEMP/landing.log" \
+            || { echo "::error title=Landing page tests failed::$(tail -c 1500 "$RUNNER_TEMP/landing.log" | sed ':a;N;$!ba;s/\n/%0A/g')"; exit 1; }
 
       - name: Stop geckodriver
         if: always()
