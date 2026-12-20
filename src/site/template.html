@@ -97,6 +97,11 @@ nav.top .bar{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;min-hei
 .mini-actions{margin-top:14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .mini .note{font-size:.82rem;color:var(--sub);margin:12px 0 0}
 
+/* demo video */
+.demo-fig{margin:16px 0 0}
+.demo-video{display:block;width:100%;height:auto;aspect-ratio:16/9;border-radius:14px;border:1px solid var(--line);background:#0d1424}
+.demo-fig figcaption{margin-top:8px}
+
 /* sections */
 section{padding:36px 0}
 section.alt{background:var(--card);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
@@ -175,6 +180,17 @@ footer.foot p{margin:8px 0 0}
 <p class="note" data-t="mini_note"></p>
 </div>
 </div></header>
+
+<section id="demo"><div class="wrap">
+<h2 data-t="demo_h2"></h2>
+<figure class="demo-fig">
+<video class="demo-video" controls playsinline preload="none" poster="demo-poster-v1.jpg" width="1280" height="720" data-ta="aria-label:demo_label">
+<source src="demo-v1.mp4" type="video/mp4">
+<track kind="captions" src="demo-v1.vtt" srclang="en" label="English" default>
+</video>
+<figcaption class="small" data-t="demo_note"></figcaption>
+</figure>
+</div></section>
 
 <section id="gebruik" class="alt"><div class="wrap">
 <h2 data-t="uc_h2"></h2>

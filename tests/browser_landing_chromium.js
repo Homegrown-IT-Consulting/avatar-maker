@@ -19,6 +19,15 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
     const r = await page.evaluate('(' + checks + ')()');
     res.checks += r.checks; r.failures.forEach((f) => res.failures.push(f));
     res.checks++; if (errs.length) res.failures.push('console: ' + errs.join(' | '));
+    // playback (H.264 in this Chromium): muted play, time advances, no error, captions track loaded
+    const pb = await page.evaluate(async () => {
+      const v = document.querySelector('video.demo-video'); v.muted = true;
+      try { await v.play(); } catch (e) { return { err: String(e) }; }
+      await new Promise((r) => setTimeout(r, 2500));
+      return { t: v.currentTime, dur: v.duration, error: v.error && v.error.code, tracks: v.textTracks.length, cues: v.textTracks[0] && v.textTracks[0].cues ? v.textTracks[0].cues.length : -1 };
+    });
+    res.checks++; if (pb.err || pb.error || !(pb.t > 1) || !(pb.dur > 80 && pb.dur < 90)) res.failures.push('video playback: ' + JSON.stringify(pb));
+    await page.evaluate(() => document.querySelector('video.demo-video').pause());
     for (const [w, h] of [[320, 640], [360, 740], [390, 800], [600, 900], [768, 900], [899, 900], [900, 900], [1100, 900], [1440, 900]]) {
       await page.setViewportSize({ width: w, height: h });
       for (const lang of ['nl', 'en', 'de']) for (const theme of ['light', 'dark']) for (const mode of ['initials', 'emoji']) {

@@ -18,7 +18,8 @@ version = (root / "VERSION").read_text().strip()
 errs = []
 
 allowed_exact = {"index.html", "app/index.html", "app/manifest.webmanifest", "SHA256SUMS.txt", "LICENSE.txt",
-                 "_headers", f"download/{cfg['slug']}-v{version}.html"}
+                 "_headers", f"download/{cfg['slug']}-v{version}.html",
+                 "demo-v1.mp4", "demo-poster-v1.jpg", "demo-v1.vtt"}
 allowed_prefix = ("app/icons/",)
 files = {str(p.relative_to(site)) for p in site.rglob("*") if p.is_file()}
 for f in sorted(files):
@@ -116,6 +117,23 @@ for url in sorted(set(re.findall(r"https?://[^\s\"'<>)]+", body_only))):
     host = re.sub(r"^https?://", "", url).split("/")[0]
     if host not in ("www.w3.org", "homegrown-it.cloud", "avatar-maker.homegrown-it.cloud"):
         errs.append(f"index.html links to an unexpected host {url}")
+
+# the demo video: loads only on play, has captions, stays far below the 25 MiB Pages limit, CSP allows same-origin media only
+vid = re.search(r"<video\b[^>]*>", idx)
+if not vid:
+    errs.append("index.html: no <video> element")
+else:
+    for need in ('preload="none"', "controls", "playsinline", 'poster="demo-poster-v1.jpg"'):
+        if need not in vid.group(0):
+            errs.append(f"index.html: <video> lacks {need}")
+if not re.search(r'<track\b[^>]*kind="captions"[^>]*src="demo-v1.vtt"|<track\b[^>]*src="demo-v1.vtt"[^>]*kind="captions"', idx):
+    errs.append("index.html: the video has no captions track")
+if (site / "demo-v1.mp4").exists() and (site / "demo-v1.mp4").stat().st_size > 12 * 1024 * 1024:
+    errs.append("demo-v1.mp4 is over 12 MB (keep a wide margin under the 25 MiB limit)")
+if "media-src 'self'" not in (csp_for("/") or ""):
+    errs.append("_headers: the landing CSP lacks media-src 'self'")
+if (site / "demo-v1.vtt").exists() and not (site / "demo-v1.vtt").read_text(encoding="utf-8").startswith("WEBVTT"):
+    errs.append("demo-v1.vtt is not WebVTT")
 
 if errs:
     sys.exit("site check FAILED:\n  - " + "\n  - ".join(errs))

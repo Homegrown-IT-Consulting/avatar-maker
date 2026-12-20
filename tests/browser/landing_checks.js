@@ -91,6 +91,14 @@ async () => {
   ok('every in-page link has a target', bad.length === 0, bad.join(','));
   ok('no horizontal overflow at this width', document.documentElement.scrollWidth <= document.documentElement.clientWidth, document.documentElement.scrollWidth + ' vs ' + document.documentElement.clientWidth);
 
+  // demo video: present, loads only on play, captions track, caption language is English whatever the page language
+  const v = document.querySelector('video.demo-video');
+  ok('demo video: controls, playsinline, preload none, poster', !!v && v.controls && v.hasAttribute('playsinline') && v.getAttribute('preload') === 'none' && /demo-poster-v1\.jpg$/.test(v.getAttribute('poster')));
+  ok('demo video: captions track (English)', !!v && !!v.querySelector('track[kind="captions"][srclang="en"][src="demo-v1.vtt"]'));
+  ok('demo video: the MP4 was not requested before play', !performance.getEntriesByType('resource').some((r) => /demo-v1\.mp4/.test(r.name)), performance.getEntriesByType('resource').map((r) => r.name).filter((n) => /demo/.test(n)).join(' '));
+  for (const l of ['nl', 'en', 'de']) { lang(l); await sleep(20); ok('demo video: heading and aria-label in ' + l, document.querySelector('#demo h2').textContent.length > 8 && !!v.getAttribute('aria-label') && /90/.test(document.querySelector('#demo h2').textContent), document.querySelector('#demo h2').textContent); }
+  lang('nl'); await sleep(20);
+
   ok('no uncaught errors', errors.length === 0, errors.join(' | '));
   ok('no CSP violations', csp.length === 0, csp.join(' | '));
   const net = performance.getEntriesByType('resource').map((r) => r.name).filter((u) => !u.startsWith('data:') && !u.startsWith('blob:') && new URL(u).origin !== location.origin);
