@@ -110,6 +110,96 @@
   const ecx = (eminX + emaxX) / 2, ecy = (eminY + emaxY) / 2;
   ok('emoji centred', Math.abs(ecx - ep.w / 2) < ep.w * 0.06 && Math.abs(ecy - ep.h / 2) < ep.h * 0.08, 'centre ' + ecx + ',' + ecy);
 
+  // 6b. Export quality regressions (#219): SVG centring, fuzzy emoji, fuzzy edge, underline vs descenders.
+  const load = async (svg) => { const img = new Image(); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); await img.decode(); return img; };
+  const cv = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+  // what any viewer shows for the SVG file: rasterise the SVG string itself (no PNG pipeline) at 1x
+  async function svgPix(svg) {
+    const img = await load(svg), c = cv(img.naturalWidth, img.naturalHeight), x = c.getContext('2d', { willReadFrequently: true });
+    x.drawImage(img, 0, 0);
+    return { w: c.width, h: c.height, data: x.getImageData(0, 0, c.width, c.height).data };
+  }
+  // painted box of everything that is not the (black) background
+  function inkBox(p, thr) {
+    let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1;
+    for (let y = 0; y < p.h; y++) for (let x = 0; x < p.w; x++) {
+      const i = (y * p.w + x) * 4;
+      if (p.data[i + 3] < 128 || p.data[i] + p.data[i + 1] + p.data[i + 2] < thr) continue;
+      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+    }
+    return { x0, y0, x1: x1 + 1, y1: y1 + 1, cx: (x0 + x1 + 1) / 2, cy: (y0 + y1 + 1) / 2 };
+  }
+  // (1) the painted text / emoji sits in the middle of the SVG
+  {
+    const base = { size: 256, height: 128, background: '#000000', color: '#ffffff', derive: 'asis', length: 4 };
+    const cases = [
+      ['JD', { text: 'JD' }], ['QJ', { text: 'QJ' }], ['AB', { text: 'AB' }], ['MW', { text: 'MW' }], ['italic XY', { text: 'XY', italic: true }],
+      ['bold JD', { text: 'JD', bold: true }], ['underline JD', { text: 'JD', underline: true }], ['underline AB', { text: 'AB', underline: true }],
+      ['lower gy', { text: 'gy', uppercase: false }], ['digits 1', { text: '1' }],
+      ['emoji fox', { mode: 'emoji', emoji: '\u{1F98A}' }], ['emoji smile', { mode: 'emoji', emoji: '\u{1F600}' }], ['emoji rocket', { mode: 'emoji', emoji: '\u{1F680}' }],
+      ['emoji heart', { mode: 'emoji', emoji: '\u2764\uFE0F' }], ['emoji flag', { mode: 'emoji', emoji: '\u{1F3F3}\uFE0F\u200D\u{1F308}' }]
+    ];
+    for (const shape of ['rounded', 'rectangle']) for (const [name, extra] of cases) {
+      const r = E.render(Object.assign({}, base, { shape }, extra));
+      const b = inkBox(await svgPix(r.svg), 60);
+      const dx = b.cx - r.width / 2, dy = b.cy - r.height / 2;
+      ok(`svg centred: ${shape} ${name}`, Math.abs(dx) <= 1.5 && Math.abs(dy) <= 1.5, `off by ${dx},${dy} (box ${b.x0},${b.y0}-${b.x1},${b.y1})`);
+    }
+    ok('svg has no em based offsets', !/ dy="/.test(E.render({ text: 'JD' }).svg) && !/ dy="/.test(E.render({ mode: 'emoji' }).svg));
+  }
+  // (2) + (3) a PNG at 1x equals the area-averaged high resolution picture of the same SVG, so it is as sharp as a 256 px picture can be
+  async function reference(svg, w, h, k) {
+    const img = await load(svg); let c = cv(w * k, h * k); c.getContext('2d').drawImage(img, 0, 0, w * k, h * k);
+    while (c.width > w) { const n = cv(c.width >> 1, c.height >> 1), x = n.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(c, 0, 0, n.width, n.height); c = n; }
+    return c.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, w, h).data;
+  }
+  function mseOnWhite(a, b) {      // difference as seen on a white page (alpha composited), per channel
+    let s = 0, n = 0;
+    for (let i = 0; i < a.length; i += 4) for (let ch = 0; ch < 3; ch++) {
+      const va = a[i + ch] * a[i + 3] / 255 + 255 - a[i + 3], vb = b[i + ch] * b[i + 3] / 255 + 255 - b[i + 3];
+      s += (va - vb) * (va - vb); n++;
+    }
+    return s / n;
+  }
+  {
+    const emojiOpts = { mode: 'emoji', emoji: '\u{1F98A}', emojiSize: 55, shape: 'rounded', background: '#c8e6c9', size: 256 };
+    const er = E.render(emojiOpts), ep = await pixels(er, 1), eref = await reference(er.svg, 256, 256, 8);
+    const emse = mseOnWhite(ep.data, eref);
+    out.emojiMse = Math.round(emse * 100) / 100;
+    ok('emoji PNG is as sharp as the high resolution reference (55 %, rounded, #c8e6c9, 256 px)', emse < 4, 'mse ' + emse.toFixed(1));
+    const tr = E.render({ text: 'Jan de Vries', fontSize: 42, shape: 'rounded', background: '#0b80b8', size: 256 });
+    const tp = await pixels(tr, 1), tref = await reference(tr.svg, 256, 256, 8);
+    const tmse = mseOnWhite(tp.data, tref);
+    ok('text PNG is as sharp as the high resolution reference (42 %, rounded, #0b80b8, 256 px)', tmse < 4, 'mse ' + tmse.toFixed(1));
+    // the outer edge: alpha of every pixel = the area of the circle that covers it (8 x 8 samples), a one pixel wide clean ramp
+    let big = 0, sum = 0;
+    for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) {
+      let cov = 0; for (let sy = 0; sy < 8; sy++) for (let sx = 0; sx < 8; sx++) { const dx = x + (sx + 0.5) / 8 - 128, dy = y + (sy + 0.5) / 8 - 128; if (dx * dx + dy * dy <= 128 * 128) cov++; }
+      const e = Math.abs(tp.data[(y * 256 + x) * 4 + 3] - cov / 64 * 255); sum += e; if (e > 25) big++;
+    }
+    out.edgeBigErr = big;
+    ok('circle edge alpha follows the true coverage', big <= 6 && sum < 12000, `pixels off by more than 25: ${big}, total alpha error ${Math.round(sum)}`);
+  }
+  // (4) the underline stays clear of the glyphs, also under the tail of a Q and the hook of a J
+  {
+    for (const text of ['QJ', 'JD', 'Q', 'J', 'GQ', 'JQ']) for (const italic of [false, true]) for (const shape of ['rounded', 'rectangle']) {
+      const o = { text, derive: 'asis', length: 4, size: 256, height: 128, shape, background: '#000000', color: '#ffffff', italic };
+      const plain = E.render(o), under = E.render(Object.assign({}, o, { underline: true }));
+      const m = /<rect x="([^"]+)" y="([^"]+)" width="([^"]+)" height="([^"]+)" fill="#ffffff"\/>/.exec(under.svg);
+      ok(`underline bar present: ${text} ${italic ? 'italic ' : ''}${shape}`, !!m);
+      if (!m) continue;
+      // glyph pixels of the same layout drawn without the bar: take the text element of the underlined SVG without its bar
+      const glyphSvg = under.svg.replace(m[0], '');
+      const gp = await svgPix(glyphSvg);
+      const [bx, by, bw, bh] = m.slice(1).map(Number), gap = Math.max(1, under.fontSize * 0.02);
+      let hit = 0;
+      for (let y = Math.max(0, Math.floor(by - gap)); y < Math.min(gp.h, Math.ceil(by + bh)); y++) for (let x = Math.max(0, Math.floor(bx)); x < Math.min(gp.w, Math.ceil(bx + bw)); x++) {
+        const i = (y * gp.w + x) * 4; if (gp.data[i] > 100) hit++;
+      }
+      ok(`underline clear of glyphs: ${text} ${italic ? 'italic ' : ''}${shape}`, hit === 0, `${hit} glyph pixels within the bar`);
+    }
+  }
+
   // 7. extremes
   for (const size of [16, 1024]) {
     const p = await pixels(E.render({ text: 'JD', size }), 1);
@@ -119,7 +209,7 @@
   ok('scale is capped at 4096 px', big.w <= 4096, String(big.w));
 
   const el = document.getElementById('result');
-  el.textContent = JSON.stringify({ checks: out.checks.length, cases: out.cases, failures: out.failures, emojiBox: out.emojiBox, ua: out.env.ua });
+  el.textContent = JSON.stringify({ checks: out.checks.length, cases: out.cases, failures: out.failures, emojiBox: out.emojiBox, emojiMse: out.emojiMse, edgeBigErr: out.edgeBigErr, ua: out.env.ua });
   el.dataset.done = '1';
 })().catch(e => { document.getElementById('result').textContent = JSON.stringify({ fatal: String(e && e.stack || e) }); document.getElementById('result').dataset.done = '1'; });
 </script>

@@ -8,12 +8,21 @@ Changes for the next release are collected under `## Unreleased`; the Release wo
 
 ### nl
 - Chinese, Japanese en Koreaanse tekens blijven nu ook in Firefox binnen de vorm, met welk lettertype je systeem ook gebruikt.
+- Initialen en emoji staan nu precies in het midden van de SVG, ook bij een J, Q, cursieve letters en emoji.
+- Emoji in de PNG zijn scherper en de buitenrand van de achtergrond is strakker.
+- De onderstreping loopt niet meer door de staart van een Q of de haak van een J.
 
 ### en
 - Chinese, Japanese and Korean characters now stay inside the shape in Firefox too, whichever font your system uses.
+- Initials and emoji are now exactly centred in the SVG, also with a J, a Q, italic letters and emoji.
+- Emoji in the PNG are sharper and the outer edge of the background is cleaner.
+- The underline no longer runs through the tail of a Q or the hook of a J.
 
 ### de
 - Chinesische, japanische und koreanische Zeichen bleiben jetzt auch in Firefox innerhalb der Form, egal welche Schrift Ihr System verwendet.
+- Initialen und Emoji sitzen jetzt genau in der Mitte der SVG, auch bei J, Q, kursiven Buchstaben und Emoji.
+- Emoji in der PNG sind schärfer und der äußere Rand des Hintergrunds ist sauberer.
+- Die Unterstreichung läuft nicht mehr durch den Schwanz eines Q oder den Haken eines J.
 
 ## 0.1.0 — 2026-12-19
 
