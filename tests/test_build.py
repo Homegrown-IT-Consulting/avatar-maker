@@ -80,6 +80,48 @@ class BuildTests(unittest.TestCase):
         self.assertIn('id="changelog"', page)
         self.assertIn('<body id="top">', page)
 
+    def test_landing_is_dutch_in_markup_and_ships_three_languages(self):
+        page = (self.out / "site/index.html").read_text(encoding="utf-8")
+        self.assertIn('<html lang="nl">', page)
+        self.assertIn("Een avatar met je initialen of een emoji", page)           # rendered, works without JavaScript
+        self.assertIn('placeholder="Bijvoorbeeld Jan de Vries"', page)
+        self.assertIn('data-ta="placeholder:mini_text_ph"', page)                  # kept so the script can switch language
+        import json, re
+        data = json.loads(re.search(r'<script type="application/json" id="i18n">(.*?)</script>', page, re.S).group(1))
+        self.assertEqual(set(data), {"nl", "en", "de"})
+        self.assertEqual(set(data["nl"]), set(data["en"]))
+        self.assertEqual(set(data["nl"]), set(data["de"]))
+        for lg in data:                                                            # every language has its own changelog block
+            self.assertIn("<article", data[lg]["changelog_h"])
+        self.assertNotRegex(page, r"\{\{[A-Z_]+\}\}|/\*__")
+
+    def test_landing_csp_pins_every_inline_script(self):
+        page = (self.out / "site/index.html").read_text(encoding="utf-8")
+        hdr = (self.out / "site/_headers").read_text(encoding="utf-8")
+        import re
+        csp = re.search(r"^/\n  Content-Security-Policy: (.*)$", hdr, re.M).group(1)
+        executed = [b for a, b in re.findall(r"<script(\s[^>]*)?>(.*?)</script>", page, re.S) if "application/json" not in (a or "")]
+        self.assertEqual(len(re.findall(r"'sha256-", csp)), len(executed))
+        self.assertIn("script-src 'sha256-", csp)
+        self.assertNotIn("unsafe-inline'", csp.split("script-src")[1].split(";")[0])
+
+    def test_landing_strings_key_mismatch_fails_the_build(self):
+        import importlib.util, shutil, sys as _sys
+        spec = importlib.util.spec_from_file_location("hgbuild2", ROOT / "build.py")
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        with tempfile.TemporaryDirectory() as d:
+            src = pathlib.Path(d)
+            shutil.copytree(ROOT / "src", src, dirs_exist_ok=True)
+            s = (src / "site/strings.py").read_text(encoding="utf-8")
+            (src / "site/strings.py").write_text(s.replace('"faq6_q": "Which browsers are tested?", ', "", 1), encoding="utf-8")
+            mod.SRC = src
+            _sys.modules.pop("strings", None)
+            with self.assertRaises(SystemExit) as cm:
+                mod.build_landing("0.1.0", "2026-12-19", "x.html", "0" * 64)
+            self.assertIn("key mismatch", str(cm.exception))
+            _sys.modules.pop("strings", None)
+
     def test_engine_is_inlined_at_the_marker(self):
         import importlib.util, shutil
         spec = importlib.util.spec_from_file_location("hgbuild", ROOT / "build.py")

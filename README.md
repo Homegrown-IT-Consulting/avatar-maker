@@ -25,7 +25,7 @@ src/engine.js      the avatar engine (initials, layout, SVG, PNG export); inline
 src/i18n.js        UI texts NL/EN/DE
 src/app.js         the tool's behaviour (controls, presets, download, share link)
 src/app.html       the tool's page and styles; build.py inlines engine, texts and behaviour into one file
-src/site/          landing page template
+src/site/          landing page: template.html, strings.py (NL/EN/DE), landing.js (mini generator)
 src/icons/         app icon (SVG) and PNG renderings (make_icons.py needs Pillow, run by hand)
 scripts/           release.py (version, changelog, stamping), check_site.py
 docs/RELEASING.md  how releases and deploys work

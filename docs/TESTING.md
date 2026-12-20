@@ -8,6 +8,7 @@
 | SVG is well-formed XML | `tests/test_engine_svg.py` (renders a matrix with Node, parses with ElementTree) | CI and locally |
 | Real browsers: measureText, PNG export, pixels, text stays inside every shape | `python3 tests/browser_engine.py` | locally |
 | Real browsers: the built tool (all controls, presets, downloads, clipboard, share link, languages, theme, a11y basics, layout 320-1440 px) and hardening (PNG pixels, bad input, CSP, keyboard) | `python3 tests/browser_ui.py` | locally |
+| Real browsers: the landing page (content, mini generator, languages, layout 320-1440 px, nav, anchors) | `python3 tests/browser_landing.py` | locally |
 
 ## Browser tests (Chromium and Firefox, reported separately)
 
@@ -57,3 +58,22 @@ needs a fallback font), real touch devices, screen readers.
 
 Known limits: the host has no CJK font, so the CJK edge check is skipped there (the check is skipped there); fitting CJK uses an
 estimate by design. Safari is not covered. The browser runs are local, not CI.
+
+## Landing page tests (phase 5), both engines
+
+`python3 tests/browser_landing.py [--shots DIR] [--firefox-driver http://127.0.0.1:4444]` builds the site, serves it with the
+production headers (the built `_headers`, so the real CSP applies) and runs, in Chromium and Firefox:
+
+- `tests/browser/landing_checks.js`: content in NL/EN/DE (no empty text, no raw `{placeholder}`), the mini generator uses the
+  real engine (typing, hostile text, empty text, six initials looks, four emoji looks, shape, mode), the settings link into the
+  tool, use-case links with 512/500/192/512 px, language and theme saved, no emoji or email address in the page text, footer per
+  standard, download link and printed checksum, accessible names, unique ids, working in-page anchors, no console errors, no CSP
+  violations, no other-origin requests.
+- `tests/browser/landing_layout.js` at 320, 360, 390, 600, 768, 899, 900, 1100 and 1440 px x NL/EN/DE x light/dark x initials/emoji:
+  no horizontal overflow, nav bar not clipped, all four nav links fully visible (no hidden or half-cut link), language switch and
+  theme button not shrunk, brand name not truncated from 400 px, nav on one row from 900 px, CTA visible from 1120 px, no clipped
+  button text, tap targets, and every nav anchor lands below the sticky bar.
+- Firefox cannot open a window narrower than about 500 px: 320, 360 and 390 px run in an iframe of that width.
+- `scripts/check_site.py` (also in CI and the deploy job) additionally fails on emoji or an address in the landing text, any
+  mention of the reference project, an unexpected link host, network or cookie APIs, and a printed SHA-256 that differs from
+  `SHA256SUMS.txt`.

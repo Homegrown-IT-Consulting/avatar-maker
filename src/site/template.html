@@ -5,51 +5,251 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="version" content="{{VERSION}}">
 <meta name="release-date" content="{{DATE}}">
-<title>Avatar Maker: avatars met initialen of emoji</title>
-<meta name="description" content="Maak gratis een avatar met initialen of een emoji, volledig in je eigen browser. Download als SVG of PNG.">
+<title>{{TITLE}}</title>
+<meta name="description" content="{{DESCRIPTION}}">
+<meta name="color-scheme" content="light dark">
 <link rel="icon" type="image/svg+xml" href="app/icons/icon.svg">
+<link rel="apple-touch-icon" href="app/icons/apple-touch-icon.png">
+<script>
+(function () {
+  try {
+    var t = localStorage.getItem('avatar-maker-theme');
+    if (!t && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) t = 'dark';
+    if (t === 'dark' || t === 'light') document.documentElement.setAttribute('data-theme', t);
+  } catch (e) { /* storage blocked: default theme */ }
+})();
+</script>
 <style>
-:root{--bg:#f4f7fb;--card:#fff;--text:#0d1424;--sub:#47536a;--line:#d5dcea;--accent:#0b80b8}
+:root{--bg:#f4f7fb;--card:#fff;--soft:#eaf0f8;--text:#0d1424;--sub:#47536a;--line:#d5dcea;--accent:#0b80b8;--accent-text:#fff;--accent-ink:#075f88;--shadow:0 1px 2px rgba(13,20,36,.06),0 8px 24px rgba(13,20,36,.06)}
+html[data-theme=dark]{--bg:#0d1424;--card:#151e33;--soft:#1c2842;--text:#eaf0fa;--sub:#a9b6cf;--line:#2a3857;--accent:#4db6e6;--accent-text:#06131f;--accent-ink:#7fcbee;--shadow:none;color-scheme:dark}
 *{box-sizing:border-box}
+html{scroll-padding-top:104px;scroll-behavior:smooth}
 html,body{margin:0}
-body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;background:var(--bg);color:var(--text);line-height:1.55}
-a{color:var(--accent)}
-.wrap{max-width:900px;margin:0 auto;padding:0 20px}
-nav.top{background:var(--card);border-bottom:1px solid var(--line)}
-nav.top .wrap{display:flex;align-items:center;gap:10px;height:56px}
-nav.top svg{width:28px;height:28px;flex:none}
-nav.top strong{white-space:nowrap}
-.hero{padding:56px 0 32px}
-.hero h1{font-size:clamp(1.8rem,5vw,2.8rem);line-height:1.15;margin:0 0 12px}
-.hero p{max-width:60ch;color:var(--sub)}
-.btn{display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;padding:11px 20px;border-radius:10px;background:var(--accent);color:#fff;text-decoration:none;font-weight:600}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;background:var(--bg);color:var(--text);line-height:1.55;overflow-wrap:break-word}
+a{color:var(--accent-ink)}
+h1,h2,h3{line-height:1.2;margin:0 0 .5em;overflow-wrap:anywhere}
+h2{font-size:clamp(1.4rem,3.4vw,1.9rem)}
+h3{font-size:1.05rem}
+p{margin:0 0 .8em}
+.wrap{max-width:1100px;margin:0 auto;padding:0 20px}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+
+/* nav */
+nav.top{position:sticky;top:0;z-index:10;background:var(--card);border-bottom:1px solid var(--line)}
+nav.top .bar{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;min-height:56px}
+.brand{display:flex;align-items:center;gap:10px;flex:1 1 0;min-width:0;color:var(--text);text-decoration:none;font-weight:700}
+.brand svg{width:28px;height:28px;flex:none}
+.brand span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nav-links{display:flex;gap:4px;order:3;flex:0 0 100%;overflow-x:auto;scrollbar-width:none;border-top:1px solid var(--line);padding:2px 0}
+.nav-links::-webkit-scrollbar{display:none}
+.nav-links a{white-space:nowrap;padding:8px 10px;border-radius:8px;color:var(--text);text-decoration:none;font-weight:500}
+.nav-links a:hover{background:var(--soft)}
+.langs{display:flex;flex:none;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.langs button{min-width:40px;min-height:36px;padding:0 8px;border:0;background:transparent;color:var(--text);font:inherit;font-weight:600;cursor:pointer}
+.langs button[aria-pressed=true]{background:var(--accent);color:var(--accent-text)}
+.icon-btn{flex:none;min-width:40px;min-height:36px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--text);cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+.icon-btn svg{width:18px;height:18px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;min-height:44px;padding:0 20px;border-radius:10px;border:1px solid var(--accent);background:var(--accent);color:var(--accent-text);text-decoration:none;font:inherit;font-weight:600;cursor:pointer}
+.btn.ghost{background:transparent;color:var(--accent-ink);border-color:var(--line)}
+.btn:hover{filter:brightness(.96)}
+.nav-cta{display:none;flex:none;min-height:36px;padding:0 14px}
+@media(min-width:900px){
+  html{scroll-padding-top:72px}
+  .nav-links{order:0;flex:1 1 auto;border:0;justify-content:center;overflow:visible}
+  .brand{flex:none}
+  nav.top .bar{flex-wrap:nowrap}
+}
+@media(min-width:1120px){.nav-cta{display:inline-flex}}
+@media(max-width:380px){.nav-links a{padding:8px 5px;font-size:.85rem}.nav-links{gap:0}.langs button{min-width:34px;padding:0 4px}}
+@media(max-width:399px){.brand span{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0,0,0,0)}}
+
+/* hero */
+.hero{padding:40px 0 24px}
+.hero-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:28px;align-items:center}
+@media(min-width:900px){.hero-grid{grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr)}}
+.hero h1{font-size:clamp(1.8rem,5vw,2.9rem);letter-spacing:-.01em}
+.hero p.lead{font-size:1.1rem;color:var(--sub);max-width:58ch}
+.cta-row{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0 12px}
+.cta-row .btn{white-space:normal;text-align:center}
 .hero-ver{font-size:.9rem;color:var(--sub)}
-section{padding:28px 0}
-.cl-entry h3{margin:0 0 6px;font-size:1rem}
-footer.foot{border-top:1px solid var(--line);background:var(--card);padding:18px 0;font-size:.88rem;color:var(--sub);margin-top:32px}
+.mini{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:var(--shadow);min-width:0}
+.mini h2{font-size:1.05rem;margin-bottom:12px}
+.mini-row{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap}
+.mini-prev{flex:none;width:152px;height:152px;display:flex;align-items:center;justify-content:center;background:var(--soft);border-radius:12px}
+.mini-prev img{display:block;width:128px;height:128px}
+.mini-ctl{flex:1 1 200px;min-width:0}
+.mini label,.mini legend{display:block;font-size:.85rem;font-weight:600;margin-bottom:4px;padding:0}
+.mini input[type=text]{width:100%;min-height:40px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text);font:inherit}
+.mini input[type=text]::placeholder{color:var(--sub);opacity:1}
+.mini input[type=text]:disabled{opacity:.55}
+.mini fieldset{border:0;margin:10px 0 0;padding:0;min-width:0}
+.mini fieldset.wide{margin-top:12px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.mini label.chip{position:relative;display:block;font-weight:400;margin:0}
+.chip input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+.chip span{display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border:1px solid var(--line);border-radius:999px;background:var(--bg);font-size:.9rem}
+.chip input:checked+span{background:var(--accent);border-color:var(--accent);color:var(--accent-text);font-weight:600}
+.chip input:focus-visible+span{outline:3px solid var(--accent);outline-offset:2px}
+.looks{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.look{width:48px;height:48px;padding:2px;border:2px solid transparent;border-radius:50%;background:none;cursor:pointer}
+.look img{display:block;width:100%;height:100%;border-radius:50%;box-shadow:0 0 0 1px var(--line)}
+.look[aria-pressed=true]{border-color:var(--accent)}
+.mini-actions{margin-top:14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.mini .note{font-size:.82rem;color:var(--sub);margin:12px 0 0}
+
+/* sections */
+section{padding:36px 0}
+section.alt{background:var(--card);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.lead2{color:var(--sub);max-width:72ch}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:14px;margin-top:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;min-width:0}
+section.alt .card{background:var(--bg)}
+.card h3{margin-bottom:6px}
+.card p{color:var(--sub);flex:1 1 auto}
+.card .btn{align-self:flex-start;min-height:40px;padding:0 14px;font-size:.92rem}
+.small{font-size:.85rem;color:var(--sub)}
+.small.gap{margin-top:14px}
+h2.gap{margin-top:28px}
+.steps{counter-reset:s;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:14px;margin-top:16px;padding:0;list-style:none}
+.steps li{counter-increment:s;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:16px 16px 16px 58px;position:relative}
+.steps li::before{content:counter(s);position:absolute;left:14px;top:14px;width:32px;height:32px;border-radius:50%;background:var(--accent);color:var(--accent-text);display:flex;align-items:center;justify-content:center;font-weight:700}
+.steps h3{margin-bottom:4px}.steps p{margin:0;color:var(--sub)}
+.cards.three{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+ul.plain{padding-left:1.2em;margin:.4em 0;max-width:72ch}
+ul.plain li{margin:.4em 0}
+details{background:var(--bg);border:1px solid var(--line);border-radius:12px;margin:8px 0;padding:0 14px}
+details summary{cursor:pointer;font-weight:600;padding:12px 0;min-height:44px}
+details p{color:var(--sub)}
+.cl-entry{margin:10px 0}
+.cl-entry h3{margin:0 0 6px}
+.cl-ver{font-weight:700}
+.dl-box{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:14px 0 8px}
+.dl-box .btn{white-space:normal;text-align:center}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.85em;overflow-wrap:anywhere}
+
+/* footer */
+footer.foot{border-top:1px solid var(--line);background:var(--card);padding:18px 0;font-size:.88rem;color:var(--sub)}
 footer.foot .foot-hg{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px}
 footer.foot .hg-logo{width:20px;height:20px;flex:none}
 footer.foot p{margin:8px 0 0}
+@media print{nav.top,footer.foot .foot-hg,.cta-row,.mini{display:none}}
 </style>
 </head>
 <body id="top">
-<nav class="top"><div class="wrap">
-<svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><rect width="32" height="32" rx="7" fill="#0b80b8"/><circle cx="16" cy="12.5" r="4.6" fill="#fff"/><path d="M7 25.5c0-5 4-7.6 9-7.6s9 2.6 9 7.6z" fill="#fff"/></svg>
-<strong>Avatar Maker</strong>
+<nav class="top" data-ta="aria-label:nav_label"><div class="wrap bar">
+<a class="brand" href="#top" aria-label="Avatar Maker"><svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><rect width="32" height="32" rx="7" fill="#0b80b8"/><circle cx="16" cy="12.5" r="4.6" fill="#fff"/><path d="M7 25.5c0-5 4-7.6 9-7.6s9 2.6 9 7.6z" fill="#fff"/></svg><span>Avatar Maker</span></a>
+<div class="nav-links">
+<a href="#gebruik" data-t="nav_uses"></a><a href="#hoe" data-t="nav_how"></a><a href="#faq" data-t="nav_faq"></a><a href="#changelog" data-t="nav_changelog"></a>
+</div>
+<div class="langs" role="group" data-ta="aria-label:lang_label"><button type="button" data-lang="nl" aria-pressed="true">NL</button><button type="button" data-lang="en" aria-pressed="false">EN</button><button type="button" data-lang="de" aria-pressed="false">DE</button></div>
+<button type="button" class="icon-btn" id="theme-btn" data-ta="aria-label:theme_label;title:theme_label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 010 18z" fill="currentColor"/></svg></button>
+<a class="btn nav-cta" href="app/" data-t="nav_cta"></a>
 </div></nav>
-<header class="hero"><div class="wrap">
-<h1>Avatars met initialen of emoji</h1>
-<p>Gratis en volledig in je eigen browser: geen account, geen upload. Binnenkort beschikbaar.</p>
-<p><a class="btn" href="app/">Open de tool</a></p>
-<p class="hero-ver"><span class="v">v{{VERSION}} · {{DATE}}</span> · <a href="#changelog">Changelog</a></p>
+
+<header class="hero"><div class="wrap hero-grid">
+<div>
+<h1 data-t="hero_h1"></h1>
+<p class="lead" data-t="hero_sub"></p>
+<div class="cta-row"><a class="btn" href="app/" data-t="hero_cta"></a><a class="btn ghost" href="download/{{DL_FILE}}" data-t="hero_cta2"></a></div>
+<p class="hero-ver"><span data-t="hero_ver"></span> <span class="v">{{VERSION}} · {{DATE}}</span> · <a href="#changelog" data-t="hero_cl"></a></p>
+</div>
+<div class="mini" id="mini">
+<h2 data-t="mini_title"></h2>
+<div class="mini-row">
+<div class="mini-prev"><img id="m-pv" width="128" height="128" alt="" src="data:,"></div>
+<div class="mini-ctl">
+<label for="m-text" data-t="mini_text"></label>
+<input type="text" id="m-text" maxlength="60" autocomplete="off" value="{{MINI_DEFAULT}}" data-ta="placeholder:mini_text_ph">
+<fieldset><legend data-t="mini_mode"></legend><div class="chips">
+<label class="chip"><input type="radio" name="m-mode" value="initials" checked><span data-t="mini_initials"></span></label>
+<label class="chip"><input type="radio" name="m-mode" value="emoji"><span data-t="mini_emoji"></span></label>
+</div></fieldset>
+<fieldset><legend data-t="mini_shape"></legend><div class="chips">
+<label class="chip"><input type="radio" name="m-shape" value="rounded" checked><span data-t="mini_round"></span></label>
+<label class="chip"><input type="radio" name="m-shape" value="square"><span data-t="mini_square"></span></label>
+</div></fieldset>
+</div>
+</div>
+<fieldset class="wide"><legend data-t="mini_looks"></legend><div class="looks" id="m-looks"></div></fieldset>
+<div class="mini-actions"><a class="btn" id="m-open" href="app/" data-t="mini_open"></a></div>
+<p class="note" data-t="mini_note"></p>
+</div>
 </div></header>
-<section id="changelog"><div class="wrap">
-<h2>Changelog</h2>
-{{CHANGELOG}}
+
+<section id="gebruik" class="alt"><div class="wrap">
+<h2 data-t="uc_h2"></h2>
+<p class="lead2" data-t="uc_intro"></p>
+<div class="cards">
+<div class="card"><h3 data-t="uc_slack_t"></h3><p data-t="uc_slack_d"></p><a class="btn ghost" href="app/#size=512" data-t="uc_slack_l"></a></div>
+<div class="card"><h3 data-t="uc_github_t"></h3><p data-t="uc_github_d"></p><a class="btn ghost" href="app/#size=500" data-t="uc_github_l"></a></div>
+<div class="card"><h3 data-t="uc_gitlab_t"></h3><p data-t="uc_gitlab_d"></p><a class="btn ghost" href="app/#size=192" data-t="uc_gitlab_l"></a></div>
+<div class="card"><h3 data-t="uc_jira_t"></h3><p data-t="uc_jira_d"></p><a class="btn ghost" href="app/#size=512" data-t="uc_jira_l"></a></div>
+</div>
+<p class="small gap" data-t="uc_note"></p>
 </div></section>
+
+<section id="kenmerken"><div class="wrap">
+<h2 data-t="ft_h2"></h2>
+<div class="cards three">
+<div class="card"><h3 data-t="ft1_t"></h3><p data-t="ft1_d"></p></div>
+<div class="card"><h3 data-t="ft2_t"></h3><p data-t="ft2_d"></p></div>
+<div class="card"><h3 data-t="ft3_t"></h3><p data-t="ft3_d"></p></div>
+<div class="card"><h3 data-t="ft4_t"></h3><p data-t="ft4_d"></p></div>
+<div class="card"><h3 data-t="ft5_t"></h3><p data-t="ft5_d"></p></div>
+<div class="card"><h3 data-t="ft6_t"></h3><p data-t="ft6_d"></p></div>
+</div>
+</div></section>
+
+<section id="hoe" class="alt"><div class="wrap">
+<h2 data-t="how_h2"></h2>
+<ol class="steps">
+<li><h3 data-t="how1_t"></h3><p data-t="how1_d"></p></li>
+<li><h3 data-t="how2_t"></h3><p data-t="how2_d"></p></li>
+<li><h3 data-t="how3_t"></h3><p data-t="how3_d"></p></li>
+</ol>
+</div></section>
+
+<section id="grenzen"><div class="wrap">
+<h2 data-t="lim_h2"></h2>
+<ul class="plain">
+<li data-t="lim1"></li><li data-t="lim2"></li><li data-t="lim3"></li><li data-t="lim4"></li><li data-t="lim5"></li>
+</ul>
+<h2 class="gap" data-t="pv_h2"></h2>
+<p class="lead2" data-t="pv_d"></p>
+</div></section>
+
+<section id="faq" class="alt"><div class="wrap">
+<h2 data-t="faq_h2"></h2>
+<details><summary data-t="faq1_q"></summary><p data-t="faq1_a"></p></details>
+<details><summary data-t="faq2_q"></summary><p data-t="faq2_a"></p></details>
+<details><summary data-t="faq3_q"></summary><p data-t="faq3_a"></p></details>
+<details><summary data-t="faq4_q"></summary><p data-t="faq4_a"></p></details>
+<details><summary data-t="faq5_q"></summary><p data-t="faq5_a"></p></details>
+<details><summary data-t="faq6_q"></summary><p data-t="faq6_a"></p></details>
+</div></section>
+
+<section id="download"><div class="wrap">
+<h2 data-t="dl_h2"></h2>
+<p class="lead2" data-t="dl_d"></p>
+<div class="dl-box"><a class="btn" href="download/{{DL_FILE}}" data-file="{{DL_FILE}}" data-t="dl_btn"></a><a href="SHA256SUMS.txt" data-t="dl_sums"></a></div>
+<p class="small"><span data-t="dl_sha"></span> <code>{{DL_SHA}}</code></p>
+</div></section>
+
+<section id="changelog" class="alt"><div class="wrap">
+<h2 data-t="cl_h2"></h2>
+<div id="changelog-body" data-th="changelog_h">{{CHANGELOG}}</div>
+</div></section>
+
 <footer class="foot"><div class="wrap">
-<div class="foot-hg">{{HG_LOGO}}<a href="https://homegrown-it.cloud">Een tool van Homegrown IT Consulting</a><span>v{{VERSION}} · {{DATE}}</span></div>
-<p>Licentie: EUPL-1.2 (open source): vrij te gebruiken, te bestuderen, aan te passen en te delen onder die voorwaarden. De volledige tekst staat in <a href="LICENSE.txt">LICENSE.txt</a>.</p>
+<div class="foot-hg">{{HG_LOGO}}<a href="https://homegrown-it.cloud" data-t="credit"></a><span>v<span data-hg-version>{{VERSION}}</span> · <span data-hg-date>{{DATE}}</span></span></div>
+<p data-th="lic_line_h"></p>
 </div></footer>
+<script type="application/json" id="i18n">{{I18N_JSON}}</script>
+<script>
+/*__ENGINE__*/
+</script>
+<script>
+/*__LANDING__*/
+</script>
 </body>
 </html>

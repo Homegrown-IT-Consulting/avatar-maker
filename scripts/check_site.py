@@ -96,6 +96,27 @@ for url in sorted(set(re.findall(r"https?://[^\s\"'<>)]+", app))):
     if host not in ("www.w3.org", "homegrown-it.cloud", "avatar-maker.homegrown-it.cloud"):
         errs.append(f"app/index.html references external URL {url}")
 
+# the landing page: no network or cookie APIs, no pictographs or addresses in its text, no reference project,
+# and the checksum it prints is the one in SHA256SUMS.txt
+body_only = re.sub(r"<script\b.*?</script>|<style\b.*?</style>", "", idx, flags=re.S)
+for bad in (r"\bfetch\(", r"XMLHttpRequest", r"WebSocket", r"sendBeacon", r"document\.cookie", r"EventSource"):
+    if re.search(bad, idx):
+        errs.append(f"index.html contains {bad}")
+if re.search(r"[\U0001F000-\U0001FAFF\u2600-\u27BF\u2B50\uFE0F]", body_only):
+    errs.append("index.html: emoji or pictograph in the page text (standard: no emoji icons)")
+if re.search(r"[\w.+-]+@[\w-]+\.[a-z]{2,}", re.sub(r"https?://\S+", "", body_only)):
+    errs.append("index.html: an email address in the HTML (Cloudflare rewrites it; assemble it in script)")
+if re.search(r"(?i)ui-?avatars", idx + app):
+    errs.append("a page mentions the reference project")
+m = re.search(rf"<code>([0-9a-f]{{64}})</code>", idx)
+sums = read("SHA256SUMS.txt")
+if not m or f"{m.group(1)}  {cfg['slug']}-v{version}.html" not in sums:
+    errs.append("index.html: the printed SHA-256 does not match SHA256SUMS.txt")
+for url in sorted(set(re.findall(r"https?://[^\s\"'<>)]+", body_only))):
+    host = re.sub(r"^https?://", "", url).split("/")[0]
+    if host not in ("www.w3.org", "homegrown-it.cloud", "avatar-maker.homegrown-it.cloud"):
+        errs.append(f"index.html links to an unexpected host {url}")
+
 if errs:
     sys.exit("site check FAILED:\n  - " + "\n  - ".join(errs))
 print(f"site check ok ({len(files)} files, v{version})")
