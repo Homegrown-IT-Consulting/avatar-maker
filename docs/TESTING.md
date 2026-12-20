@@ -6,8 +6,8 @@
 | Engine logic (initials, truncation, fit, SVG, colours, share link, fuzz) | `node --test tests/engine.test.js` | CI and locally |
 | UI texts: same keys and placeholders in NL/EN/DE, every used key exists, no dead keys | `node --test tests/i18n.test.js` | CI and locally |
 | SVG is well-formed XML | `tests/test_engine_svg.py` (renders a matrix with Node, parses with ElementTree) | CI and locally |
-| Real browsers: measureText, PNG export, pixels, text stays inside every shape | `python3 tests/browser_engine.py` | locally |
-| Real browsers: the built tool (all controls, presets, downloads, clipboard, share link, languages, theme, a11y basics, layout 320-1440 px) and hardening (PNG pixels, bad input, CSP, keyboard) | `python3 tests/browser_ui.py` | locally |
+| Real browsers: measureText, PNG export, pixels, text stays inside every shape | `python3 tests/browser_engine.py` | CI (`browser-tests.yml`) and locally |
+| Real browsers: the built tool (all controls, presets, downloads, clipboard, share link, languages, theme, a11y basics, layout 320-1440 px) and hardening (PNG pixels, bad input, CSP, keyboard) | `python3 tests/browser_ui.py` | CI (`browser-tests.yml`) and locally |
 | Real browsers: the landing page (content, mini generator, languages, layout 320-1440 px, nav, anchors) | `python3 tests/browser_landing.py` | locally |
 
 ## Browser tests (Chromium and Firefox, reported separately)
@@ -32,8 +32,26 @@ plus 320 and 390 px in NL/EN/DE: a Firefox window cannot be narrower than about 
 Needs a colour emoji font for the emoji checks (on the agent host: Noto Color Emoji in `/opt/data/.fonts`).
 `tests/browser/sheet.html` is a contact sheet for a visual check (open it through a local web server at the repo root).
 
-Not covered: Safari (optional manual check on macOS), CJK glyph shapes on hosts without a CJK font (the fit test only
-needs a fallback font), real touch devices, screen readers.
+Not covered: Safari (optional manual check on macOS), CJK glyph shapes beyond fit and edge checks (which need a CJK font on
+the host), real touch devices, screen readers.
+
+## Browser tests in CI
+
+`.github/workflows/browser-tests.yml` ("Browser tests") runs `tests/browser_engine.py` and `tests/browser_ui.py` on every pull
+request, on every push to `main` and on manual dispatch (Actions > Browser tests > Run workflow). It uses the runner's
+`ubuntu-24.04` image:
+
+- Chromium: the preinstalled Google Chrome (`/usr/bin/google-chrome`), driven by the `playwright` npm module (installed
+  without browser download; `PLAYWRIGHT_MODULE` points at it, `--chromium` at Chrome).
+- Firefox: the preinstalled Firefox with the preinstalled geckodriver (`$GECKOWEBDRIVER`), started on port 4444 and passed as
+  `--firefox-driver`.
+- Fonts: `fonts-noto-color-emoji` (the emoji checks need a colour emoji font) and `fonts-noto-core`; the job fails when the
+  emoji font is missing. The CJK checks run only when the host has a CJK font (the runner image has one).
+- Each suite is its own step and prints one result line per engine, so Chromium and Firefox are reported separately in the log.
+  The step fails when either engine reports a failure. `tests/browser_landing.py` is not part of CI yet.
+
+To reproduce a CI failure locally, run the same two commands as the workflow (see "Browser tests" above); on the agent host run
+them with `env -u XDG_CONFIG_HOME` so the emoji font config is found.
 
 ## Hardening checks (phase 4), both engines
 
@@ -56,8 +74,9 @@ needs a fallback font), real touch devices, screen readers.
   at least 25 distinct controls, each with an accessible name and a visible focus indicator, and reach the footer;
   Shift+Tab walks back.
 
-Known limits: the host has no CJK font, so the CJK edge check is skipped there (the check is skipped there); fitting CJK uses an
-estimate by design. Safari is not covered. The browser runs are local, not CI.
+Known limits: on a host without a CJK font the browser paints hex-code boxes, so the CJK edge checks (here and in `engine.html`)
+are skipped there; CI and the agent host (Noto Sans CJK in `/opt/data/.fonts`) run them. CJK text is fitted by its ink box like
+any other text (emoji keeps the estimate). Safari is not covered. The browser runs also run in CI (see "Browser tests in CI").
 
 ## Landing page tests (phase 5), both engines
 

@@ -56,7 +56,9 @@
   }
 
   // 4. text never leaves the shape (measured on real pixels)
-  const strings = ['WWWW', 'MMMM', 'Wim Wijnand Wouters Willemsen', 'IIII', '\u674e\u5c0f\u9f8d\u8eab', 'ABCD'];
+  // Without a real CJK font the browser paints hex-code boxes that no layout can be fitted to: CJK is then left out of this check.
+  const hasCjk = (() => { const sp = document.createElement('span'); sp.style.cssText = 'position:absolute;visibility:hidden;font:100px sans-serif;white-space:nowrap'; sp.textContent = '\u674e\u5c0f\u9f8d\u8eab'; document.body.appendChild(sp); const w = sp.getBoundingClientRect().width; sp.remove(); return w > 360 && w < 440; })();
+  const strings = ['WWWW', 'MMMM', 'Wim Wijnand Wouters Willemsen', 'IIII', ...(hasCjk ? ['\u674e\u5c0f\u9f8d\u8eab'] : []), 'ABCD'];
   let cases = 0;
   for (const shape of ['rounded', 'square', 'rectangle']) for (const length of [1, 2, 4]) for (const size of [48, 200]) for (const text of strings) {
     const r = E.render({ text, length, size, height: Math.max(16, Math.round(size / 3)), shape, fontSize: 100, bold: true, underline: length === 2, derive: 'asis', background: '#000000', color: '#ffffff' });

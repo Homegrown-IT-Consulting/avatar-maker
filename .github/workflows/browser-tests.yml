@@ -1,0 +1,85 @@
+# Browser tests: tests/browser_engine.py and tests/browser_ui.py in real Chromium (Chrome on the runner)
+# and Firefox (geckodriver on the runner). Each engine is reported separately in the log of each step.
+#   pull request   -> run both suites
+#   push to main   -> run both suites (keeps main green)
+#   manual run     -> same
+# Nothing is deployed. Details: docs/TESTING.md.
+
+name: Browser tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: browser-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CHROMIUM: /usr/bin/google-chrome
+      PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Colour emoji font
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends fonts-noto-color-emoji fonts-noto-core
+          sudo fc-cache -f
+          fc-list | grep -ci "NotoColorEmoji" | grep -qv '^0$' || { echo "::error::Noto Color Emoji is not installed"; exit 1; }
+
+      - name: Playwright module (drives the Chrome of the runner, no browser download)
+        run: |
+          npm install --prefix "$RUNNER_TEMP/pw" --no-audit --no-fund playwright
+          echo "PLAYWRIGHT_MODULE=$RUNNER_TEMP/pw/node_modules/playwright" >> "$GITHUB_ENV"
+
+      - name: Browser versions
+        run: |
+          "$CHROMIUM" --version
+          firefox --version
+          "$GECKOWEBDRIVER/geckodriver" --version | head -1
+
+      - name: Start geckodriver
+        run: |
+          "$GECKOWEBDRIVER/geckodriver" --port 4444 > "$RUNNER_TEMP/geckodriver.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/geckodriver.pid"
+          for i in $(seq 1 30); do
+            curl -fs http://127.0.0.1:4444/status >/dev/null && exit 0
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/geckodriver.log"; echo "::error::geckodriver did not start"; exit 1
+
+      - name: Engine tests (Chromium + Firefox)
+        run: |
+          set -o pipefail
+          python3 tests/browser_engine.py --chromium "$CHROMIUM" --firefox-driver http://127.0.0.1:4444 2>&1 | tee "$RUNNER_TEMP/engine.log" \
+            || { echo "::error title=Engine tests failed::$(tail -c 1500 "$RUNNER_TEMP/engine.log" | sed ':a;N;$!ba;s/\n/%0A/g')"; exit 1; }
+
+      - name: UI tests (Chromium + Firefox)
+        if: ${{ !cancelled() }}   # report both suites even when the first one fails
+        run: |
+          set -o pipefail
+          python3 tests/browser_ui.py --chromium "$CHROMIUM" --firefox-driver http://127.0.0.1:4444 2>&1 | tee "$RUNNER_TEMP/ui.log" \
+            || { echo "::error title=UI tests failed::$(tail -c 1500 "$RUNNER_TEMP/ui.log" | sed ':a;N;$!ba;s/\n/%0A/g')"; exit 1; }
+
+      - name: Stop geckodriver
+        if: always()
+        run: |
+          [ -f "$RUNNER_TEMP/geckodriver.pid" ] && kill "$(cat "$RUNNER_TEMP/geckodriver.pid")" || true
