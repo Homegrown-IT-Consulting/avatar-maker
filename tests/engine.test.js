@@ -273,11 +273,11 @@ test('ink fit: the painted box stays inside the shape (circle: corners within th
   }
 });
 
-test('ink fit: CJK keeps the estimate (host fonts differ), emoji too', () => {
+test('ink fit: CJK uses the ink box like any text, emoji keeps the estimate', () => {
   const m = fake(0.25), plain = (t, o) => E.render(Object.assign({ text: t, derive: 'asis', length: 4, size: 100, fontSize: 100 }, o), m).fontSize;
-  assert.equal(plain('李小', {}), plain('李小', {}));
   const noInk = (t, st) => m(t, st);
-  assert.equal(plain('李小', {}), E.render({ text: '李小', derive: 'asis', length: 4, size: 100, fontSize: 100 }, noInk).fontSize);
+  assert.equal(plain('李小', {}), plain('QQ', {}));                  // same glyph count and ink: same fit
+  assert.ok(plain('李小', {}) < E.render({ text: '李小', derive: 'asis', length: 4, size: 100, fontSize: 100 }, noInk).fontSize, 'ink fit shrinks below the estimate');
   assert.equal(E.render({ mode: 'emoji', emoji: '🦊', size: 100, emojiSize: 100 }, m).fontSize, E.render({ mode: 'emoji', emoji: '🦊', size: 100, emojiSize: 100 }, noInk).fontSize);
 });
 
