@@ -29,6 +29,11 @@ origins and horizontal overflow at 320/390/768/1100/1440 px in NL/EN/DE for init
 `--shots DIR` saves screenshots for a visual check. Firefox runs the same in-page checks plus overflow at 1440-600 px
 plus 320 and 390 px in NL/EN/DE: a Firefox window cannot be narrower than about 500 px, so there the app runs in an iframe of that width (its media queries follow the iframe).
 
+`tests/browser/engine.html` also guards the export quality, in both engines: the painted box of initials and emoji is centred in
+the SVG (as any viewer shows it, within 1.5 px), the PNG equals the area-averaged 8x rendering of the same SVG (so emoji and text are
+as sharp as 256 px allows; mean squared error < 4), the alpha of a circle edge follows the true pixel coverage, and the underline
+bar stays clear of the Q tail and J hook. Run it against an older `src/engine.js` to see these fail.
+
 Needs a colour emoji font for the emoji checks (on the agent host: Noto Color Emoji in `/opt/data/.fonts`).
 `tests/browser/sheet.html` is a contact sheet for a visual check (open it through a local web server at the repo root).
 

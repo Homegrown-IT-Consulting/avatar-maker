@@ -258,9 +258,11 @@ const fake = (descent) => { const m = (t, st) => [...t].length * 0.6 * st.fontSi
 const fsOf = (o, m) => E.render(Object.assign({ text: 'QQ', derive: 'asis', length: 2, fontSize: 100 }, o), m).fontSize;
 
 test('ink fit: a descender (Q tail) makes the text smaller than one without', () => {
+  // the painted box is centred, so in a square that is limited by the width a tail changes nothing; elsewhere the box is taller
   for (const shape of ['rounded', 'square', 'rectangle']) {
     const o = { shape, size: 200, height: 100 };
-    assert.ok(fsOf(o, fake(0.25)) < fsOf(o, fake(0)), shape + ': descender should shrink the text');
+    const tail = fsOf(o, fake(0.25)), none = fsOf(o, fake(0));
+    if (shape === 'square') assert.ok(tail <= none, shape); else assert.ok(tail < none, shape + ': descender should shrink the text');
   }
 });
 
@@ -268,8 +270,9 @@ test('ink fit: the painted box stays inside the shape (circle: corners within th
   const m = fake(0.25);
   for (const size of [64, 256, 1000]) for (const underline of [false, true]) {
     const r = E.render({ text: 'WWWW', derive: 'asis', length: 4, shape: 'rounded', size, fontSize: 100, underline }, m);
-    const fs = r.fontSize, half = Math.max(m('WWWW', { fontSize: fs }) / 2, 0), top = (0.35 - 0.72) * fs, bot = (0.35 + (underline ? 0.25 : 0.25)) * fs;
-    assert.ok(Math.hypot(half, Math.max(-top, bot)) <= size / 2 * 0.92 + 0.5, `size ${size} underline ${underline}`);
+    // letters 0.72 em up and 0.25 em down; the bar (0.07 em thick) starts 0.06 em under the lowest ink; the whole box is centred
+    const fs = r.fontSize, half = m('WWWW', { fontSize: fs }) / 2, down = underline ? 0.25 + 0.06 + 0.07 : 0.25, hh = (0.72 + down) / 2 * fs;
+    assert.ok(Math.hypot(half, hh) <= size / 2 * 0.92 + 0.5, `size ${size} underline ${underline}`);
   }
 });
 
@@ -277,11 +280,56 @@ test('ink fit: CJK uses the ink box like any text, emoji keeps the estimate', ()
   const m = fake(0.25), plain = (t, o) => E.render(Object.assign({ text: t, derive: 'asis', length: 4, size: 100, fontSize: 100 }, o), m).fontSize;
   const noInk = (t, st) => m(t, st);
   assert.equal(plain('李小', {}), plain('QQ', {}));                  // same glyph count and ink: same fit
-  assert.ok(plain('李小', {}) < E.render({ text: '李小', derive: 'asis', length: 4, size: 100, fontSize: 100 }, noInk).fontSize, 'ink fit shrinks below the estimate');
+  assert.notEqual(plain('李小', {}), E.render({ text: '李小', derive: 'asis', length: 4, size: 100, fontSize: 100 }, noInk).fontSize, 'CJK takes the ink fit, not the estimate');
   assert.equal(E.render({ mode: 'emoji', emoji: '🦊', size: 100, emojiSize: 100 }, m).fontSize, E.render({ mode: 'emoji', emoji: '🦊', size: 100, emojiSize: 100 }, noInk).fontSize);
 });
 
 test('ink fit: without ink information (Node, old browsers) the estimate is used and nothing throws', () => {
   const r = E.render({ text: 'Jan de Vries', shape: 'rounded', size: 128 });
   assert.ok(r.fontSize > 0 && r.svg.startsWith('<svg'));
+});
+
+// ---- placement: numeric x/y in the SVG (no dy in em), centred painted box, underline clear of tails
+const svgNum = (svg, re) => { const m = re.exec(svg); assert.ok(m, String(re)); return m.slice(1).map(Number); };
+
+test('svg text has numeric x and y and no dy offset', () => {
+  for (const o of [{ text: 'JD' }, { text: 'JD', underline: true }, { mode: 'emoji' }, { text: 'JD', shape: 'rectangle', height: 90 }]) {
+    const svg = E.render(o).svg;
+    assert.doesNotMatch(svg, / dy="/);
+    assert.match(svg, /<text x="[\d.]+" y="[\d.]+" text-anchor="middle"/);
+  }
+});
+
+test('placement: with an ink box the painted box (letters and bar) is centred in every shape', () => {
+  const m = fake(0.25);
+  for (const shape of ['rounded', 'square', 'rectangle']) for (const underline of [false, true]) {
+    const r = E.render({ text: 'QQ', derive: 'asis', length: 2, shape, size: 200, height: 100, underline, fontSize: 40 }, m);
+    const [x, y] = svgNum(r.svg, /<text x="([\d.]+)" y="([\d.]+)"/), fs = r.fontSize;
+    const down = underline ? 0.25 + 0.06 + 0.07 : 0.25;
+    const top = y - 0.72 * fs, bottom = y + down * fs, mid = (top + bottom) / 2;
+    assert.ok(Math.abs(mid - r.height / 2) < 0.02, `${shape} underline ${underline}: vertical centre ${mid} of ${r.height}`);
+    assert.ok(Math.abs(x - r.width / 2) < 0.02, `${shape}: symmetric ink stays on the middle line`);
+  }
+});
+
+test('placement: asymmetric ink (italic overhang, side bearings) moves the anchor, not the ink centre', () => {
+  const m = (t, st) => [...t].length * 0.6 * st.fontSize;
+  m.ink = (t, st) => ({ left: 0.1 * st.fontSize, right: 0.7 * st.fontSize, ascent: 0.72 * st.fontSize, descent: 0 });   // ink sits right of the anchor
+  const r = E.render({ text: 'J', derive: 'asis', size: 200, fontSize: 40 }, m);
+  const [x] = svgNum(r.svg, /<text x="([\d.]+)"/);
+  assert.ok(Math.abs(x + (0.7 - 0.1) / 2 * r.fontSize - 100) < 0.02, 'ink centre = middle of the avatar');
+  assert.ok(x < 100, 'anchor moved to the left');
+});
+
+test('underline: the bar starts under the Q tail / J hook instead of through it', () => {
+  const bar = (descent, text) => { const m = fake(descent), r = E.render({ text, derive: 'asis', length: 2, size: 256, fontSize: 40, underline: true }, m);
+    const [, y] = svgNum(r.svg, /<text x="([\d.]+)" y="([\d.]+)"/), [, by] = svgNum(r.svg, /<rect x="([^"]+)" y="([^"]+)"/); return { gap: by - y, fs: r.fontSize, descent: descent * r.fontSize }; };
+  const none = bar(0, 'AB'), tail = bar(0.22, 'QJ');
+  assert.ok(Math.abs(none.gap - 0.1 * none.fs) < 0.02, 'flat letters: bar 0.1 em under the baseline as before');
+  assert.ok(tail.gap >= tail.descent + 0.05 * tail.fs, `tail ${tail.descent}: bar at ${tail.gap}`);
+});
+
+test('underline without ink information: letters with tails push the bar down too', () => {
+  const gap = (text) => { const r = E.render({ text, derive: 'asis', length: 2, size: 256, fontSize: 40, underline: true }); const [, y] = svgNum(r.svg, /<text x="([\d.]+)" y="([\d.]+)"/), [, by] = svgNum(r.svg, /<rect x="([^"]+)" y="([^"]+)"/); return (by - y) / r.fontSize; };
+  assert.ok(gap('QJ') > gap('AB') + 0.15);
 });

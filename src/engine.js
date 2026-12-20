@@ -25,6 +25,7 @@
   var LIMITS = { size: [16, 1024], height: [16, 1024], fontSize: [10, 100], emojiSize: [20, 100], length: [1, 4] };
   var MAX_TEXT = 200;
   var MAX_PNG_SIDE = 4096;
+  var MAX_SUPERSAMPLED_SIDE = 4096;    // longest side of the temporary big canvas used to anti-alias the PNG
 
   var DEFAULTS = {
     mode: 'initials', text: 'Jan de Vries', derive: 'auto', length: 2,
@@ -224,6 +225,32 @@
       if (typeof t.actualBoundingBoxAscent !== 'number') return null;
       return { left: t.actualBoundingBoxLeft, right: t.actualBoundingBoxRight, ascent: t.actualBoundingBoxAscent, descent: t.actualBoundingBoxDescent };
     };
+    // the painted box of a (colour) glyph string, found by drawing it and scanning the pixels: measureText has no usable ink box for
+    // emoji, and the glyph box differs per engine and per emoji. In em, relative to the centre of the text and its baseline.
+    var paintCache = {}, paintCount = 0;
+    m.paint = function (text, family) {
+      var key = family + '|' + text;
+      if (Object.prototype.hasOwnProperty.call(paintCache, key)) return paintCache[key];
+      var res = null;
+      try {
+        var S = 100, W = 420, H = 320, bx = 210, by = 200;
+        var c = document.createElement('canvas'); c.width = W; c.height = H;
+        var x = c.getContext('2d', { willReadFrequently: true });
+        x.font = S + 'px ' + family; x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.fillStyle = '#000';
+        x.fillText(text, bx, by);
+        var d = x.getImageData(0, 0, W, H).data, x0 = W, x1 = -1, y0 = H, y1 = -1;
+        for (var yy = 0; yy < H; yy++) for (var xx = 0; xx < W; xx++) {
+          if (d[(yy * W + xx) * 4 + 3] > 24) { if (xx < x0) x0 = xx; if (xx > x1) x1 = xx; if (yy < y0) y0 = yy; if (yy > y1) y1 = yy; }
+        }
+        // empty (no glyph, or canvas reads blocked by privacy settings) or touching the border (not measured completely): no answer
+        if (x1 >= 0 && x0 > 0 && y0 > 0 && x1 < W - 1 && y1 < H - 1) {
+          res = { left: (bx - x0) / S, right: (x1 + 1 - bx) / S, ascent: (by - y0) / S, descent: (y1 + 1 - by) / S };
+        }
+      } catch (e) { res = null; }
+      if (paintCount++ > 300) { paintCache = {}; paintCount = 0; }
+      paintCache[key] = res;
+      return res;
+    };
     return m;
   }
 
@@ -243,7 +270,10 @@
       : (/^[\p{Lu}\p{N}]+$/u.test(text) ? 0.75 : 1.0);
     // the bar hangs 0.52 em below the middle line (the text is centred on cap height), so the symmetric box is 1.04 em
     if (o.underline && !emoji) lineFactor = Math.max(lineFactor + 0.2, 1.1);
-    var res = { width: w, height: h, text: text, family: family, fontSize: fs, fitted: false, overflow: false, maxWidth: 0 };
+    // letters that hang below the baseline (Q tail, J hook, g, y ...): the estimate used when the browser gives no ink box
+    var hangs = /[QJgjpqy,;]/.test(text);
+    if (o.underline && !emoji && hangs) lineFactor += 0.2;
+    var res = { width: w, height: h, text: text, family: family, fontSize: fs, fitted: false, overflow: false, maxWidth: 0, x: w / 2, y: h / 2, barTop: 0 };
     if (!text) return res;
     var st = function (size) { return { fontSize: size, bold: !emoji && o.bold, italic: !emoji && o.italic, family: family }; };
     var maxW = function (size) {
@@ -260,16 +290,27 @@
     // CJK uses it too: fallback CJK fonts differ per system (Noto, WenQuanYi, Droid ...) and their ink reaches past the 1.3 em
     // estimate in some of them, so only the painted box is reliable. Emoji keeps the estimate (colour glyph boxes differ).
     var unit = !emoji && measure.ink ? measure.ink(text, st(100)) : null;
+    // where the text goes (anchor x and baseline y, in px, for a font size) and where the underline bar starts (em under the baseline)
+    var place = function (size) {
+      return { x: w / 2, y: h / 2 + (emoji ? 0.36 : 0.35) * size, barTop: o.underline && !emoji ? (hangs ? 0.3 : 0.1) : 0 };
+    };
     if (unit) {
       var tw = measure(text, st(100)) / 100, k = { l: unit.left / 100, r: unit.right / 100, a: unit.ascent / 100, d: unit.descent / 100 };
-      var half = o.underline ? tw / 2 : 0, barBottom = o.underline ? 0.17 : 0;   // the bar hangs 0.1 em under the baseline, 0.07 em thick
+      var half = o.underline ? tw / 2 : 0;
+      // the bar is 0.07 em thick and starts 0.1 em under the baseline, or 0.06 em under the lowest ink (tail of a Q, hook of a J)
+      var barTop = o.underline ? Math.max(0.1, k.d + 0.06) : 0, barBottom = o.underline ? barTop + 0.07 : 0;
       var R = shorter / 2;
+      // everything that is painted (letters and bar) is one box around the anchor; that box is what gets centred and fitted
+      var xl = Math.max(k.l, half), xr = Math.max(k.r, half), up = k.a, down = Math.max(k.d, barBottom);
       fits = function (size) {
-        var xl = Math.max(k.l, half) * size, xr = Math.max(k.r, half) * size;       // distances left and right of the centre
-        var top = (0.35 - k.a) * size, bot = (0.35 + Math.max(k.d, barBottom)) * size;   // baseline sits 0.35 em under the centre
-        if (o.shape === 'rounded') return Math.max(Math.hypot(xl, top), Math.hypot(xl, bot), Math.hypot(xr, top), Math.hypot(xr, bot)) <= R * 0.92 + 0.01;
-        return xl <= w * 0.45 + 0.01 && xr <= w * 0.45 + 0.01 && -top <= h * 0.43 + 0.01 && bot <= h * 0.43 + 0.01;
+        var hw = (xl + xr) / 2 * size, hh = (up + down) / 2 * size;
+        if (o.shape === 'rounded') return Math.hypot(hw, hh) <= R * 0.92 + 0.01;
+        return hw <= w * 0.45 + 0.01 && hh <= h * 0.43 + 0.01;
       };
+      place = function (size) { return { x: w / 2 - (xr - xl) / 2 * size, y: h / 2 + (up - down) / 2 * size, barTop: barTop }; };
+    } else if (emoji && measure.paint) {
+      var pe = measure.paint(text, family);               // the real painted box of this emoji in this browser
+      if (pe) place = function (size) { return { x: w / 2 - (pe.right - pe.left) / 2 * size, y: h / 2 + (pe.ascent - pe.descent) / 2 * size, barTop: 0 }; };
     }
     var size = fs;
     if (!fits(fs)) {                                           // largest size that fits (maxW shrinks as the size grows: bisect)
@@ -287,6 +328,8 @@
       res.overflow = size < fs;                                // it would have been shrunk: it breaks out as it stands
     }
     res.fontSize = Math.max(1, Math.round(res.fontSize * 100) / 100);
+    var at = place(res.fontSize);
+    res.x = at.x; res.y = at.y; res.barTop = at.barTop;
     return res;
   }
 
@@ -303,7 +346,8 @@
     var label = L.text ? esc(L.text) : '';
     var body = '';
     if (L.text) {
-      var attrs = ' x="' + num(w / 2) + '" y="' + num(h / 2) + '" dy="' + (emoji ? '.36em' : '.35em') + '" text-anchor="middle"' +
+      // numeric x and y only (no dy in em): every SVG viewer and editor then puts the text at the same place
+      var attrs = ' x="' + num(L.x) + '" y="' + num(L.y) + '" text-anchor="middle"' +
         ' font-family="' + esc(L.family) + '" font-size="' + num(L.fontSize) + '"';
       if (!emoji) {
         attrs += ' font-weight="' + (o.bold ? '700' : '400') + '"' + (o.italic ? ' font-style="italic"' : '') + ' fill="' + o.color + '"';
@@ -313,7 +357,7 @@
         // drawn as a bar, not text-decoration: browsers break that line around descenders (the hook of a J)
         var tw = measure(L.text, { fontSize: L.fontSize, bold: o.bold, italic: o.italic, family: L.family });
         var thick = Math.max(1, L.fontSize * 0.07);
-        body += '<rect x="' + num(w / 2 - tw / 2) + '" y="' + num(h / 2 + L.fontSize * 0.35 + L.fontSize * 0.1) + '" width="' + num(tw) +
+        body += '<rect x="' + num(L.x - tw / 2) + '" y="' + num(L.y + L.fontSize * L.barTop) + '" width="' + num(tw) +
           '" height="' + num(thick) + '" fill="' + o.color + '"/>';
       }
     }
@@ -322,19 +366,40 @@
     return { svg: svg, width: w, height: h, text: L.text, fontSize: L.fontSize, fitted: L.fitted, overflow: L.overflow, maxWidth: L.maxWidth, options: o };
   }
 
-  /* Browser only: rasterise the SVG of a render() result to a PNG Blob. scale 1 = CSS pixels = file pixels. */
+  /* Browser only: rasterise the SVG of a render() result to a PNG Blob. scale 1 = CSS pixels = file pixels.
+     The SVG is drawn 2 or 4 times larger and shrunk back in halving steps (area averaging): that gives true anti-aliased
+     edges and sharp emoji; drawing the SVG straight at the final size left the circle edge and the emoji soft. */
   function toPngBlob(result, scale) {
     return new Promise(function (resolve, reject) {
       if (typeof document === 'undefined') { reject(new Error('toPngBlob needs a browser')); return; }
       var s = Math.max(0.1, Math.min(scale || 1, MAX_PNG_SIDE / Math.max(result.width, result.height)));
+      var W = Math.max(1, Math.round(result.width * s)), H = Math.max(1, Math.round(result.height * s));
       var img = new Image();
+      var raster = function (k) {
+        var big = document.createElement('canvas');
+        big.width = W * k; big.height = H * k;
+        var bx = big.getContext('2d');
+        bx.drawImage(img, 0, 0, big.width, big.height);
+        var cur = big;
+        while (cur.width > W) {                               // halve until the final size (k is 1, 2 or 4)
+          var n = document.createElement('canvas');
+          n.width = cur.width / 2; n.height = cur.height / 2;
+          var nx = n.getContext('2d');
+          nx.imageSmoothingEnabled = true; nx.imageSmoothingQuality = 'high';
+          nx.drawImage(cur, 0, 0, n.width, n.height);
+          if (cur !== big) { cur.width = 0; cur.height = 0; }
+          cur = n;
+        }
+        if (cur !== big) { big.width = 0; big.height = 0; }
+        return cur;
+      };
       img.onload = function () {
         try {
-          var c = document.createElement('canvas');
-          c.width = Math.max(1, Math.round(result.width * s));
-          c.height = Math.max(1, Math.round(result.height * s));
-          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-          c.toBlob(function (b) { b ? resolve(b) : reject(new Error('PNG encoding failed')); }, 'image/png');
+          var k = 1;
+          while (k < 4 && Math.max(W, H) * k * 2 <= MAX_SUPERSAMPLED_SIDE) k *= 2;
+          var out;
+          try { out = raster(k); } catch (e) { if (k === 1) throw e; out = raster(1); }   // no memory for the big canvas: plain size
+          out.toBlob(function (b) { b ? resolve(b) : reject(new Error('PNG encoding failed')); }, 'image/png');
         } catch (e) { reject(e); }
       };
       img.onerror = function () { reject(new Error('SVG could not be rendered')); };
