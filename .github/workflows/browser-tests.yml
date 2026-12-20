@@ -67,10 +67,16 @@ jobs:
           cat "$RUNNER_TEMP/geckodriver.log"; echo "::error::geckodriver did not start"; exit 1
 
       - name: Engine tests (Chromium + Firefox)
-        run: python3 tests/browser_engine.py --chromium "$CHROMIUM" --firefox-driver http://127.0.0.1:4444
+        run: |
+          set -o pipefail
+          python3 tests/browser_engine.py --chromium "$CHROMIUM" --firefox-driver http://127.0.0.1:4444 2>&1 | tee "$RUNNER_TEMP/engine.log" \
+            || { echo "::error title=Engine tests failed::$(tail -c 1500 "$RUNNER_TEMP/engine.log" | sed ':a;N;$!ba;s/\n/%0A/g')"; exit 1; }
 
       - name: UI tests (Chromium + Firefox)
-        run: python3 tests/browser_ui.py --chromium "$CHROMIUM" --firefox-driver http://127.0.0.1:4444
+        run: |
+          set -o pipefail
+          python3 tests/browser_ui.py --chromium "$CHROMIUM" --firefox-driver http://127.0.0.1:4444 2>&1 | tee "$RUNNER_TEMP/ui.log" \
+            || { echo "::error title=UI tests failed::$(tail -c 1500 "$RUNNER_TEMP/ui.log" | sed ':a;N;$!ba;s/\n/%0A/g')"; exit 1; }
 
       - name: Stop geckodriver
         if: always()
