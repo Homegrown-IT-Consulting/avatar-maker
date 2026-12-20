@@ -4,7 +4,7 @@ Format: one block per version, newest first, each with `### nl`, `### en` and `#
 Changes for the next release are collected under `## Unreleased`; the Release workflow turns that block into
 `## X.Y.Z — YYYY-MM-DD` (see docs/RELEASING.md). `build.py` and the landing page read this file.
 
-## Unreleased
+## 0.1.1 — 2026-12-20
 
 ### nl
 - Chinese, Japanese en Koreaanse tekens blijven nu ook in Firefox binnen de vorm, met welk lettertype je systeem ook gebruikt.
