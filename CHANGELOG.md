@@ -4,6 +4,17 @@ Format: one block per version, newest first, each with `### nl`, `### en` and `#
 Changes for the next release are collected under `## Unreleased`; the Release workflow turns that block into
 `## X.Y.Z — YYYY-MM-DD` (see docs/RELEASING.md). `build.py` and the landing page read this file.
 
+## Unreleased
+
+### nl
+- De landingspagina heeft een demovideo (ongeveer 85 seconden, Engelse uitleg en ondertitels). De video wordt pas geladen als je op afspelen drukt.
+
+### en
+- The landing page has a demo video (about 85 seconds, English narration and captions). The video only loads when you press play.
+
+### de
+- Die Landingpage hat ein Demovideo (etwa 85 Sekunden, englischer Sprecher und Untertitel). Das Video wird erst geladen, wenn du auf Abspielen drückst.
+
 ## 0.1.0 — 2026-12-19
 
 ### nl

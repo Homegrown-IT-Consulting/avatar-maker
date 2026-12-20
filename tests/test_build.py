@@ -105,6 +105,21 @@ class BuildTests(unittest.TestCase):
         self.assertIn("script-src 'sha256-", csp)
         self.assertNotIn("unsafe-inline'", csp.split("script-src")[1].split(";")[0])
 
+    def test_demo_video_is_published_with_captions_and_a_media_csp(self):
+        site = self.out / "site"
+        for f in ("demo-v1.mp4", "demo-poster-v1.jpg", "demo-v1.vtt"):
+            self.assertTrue((site / f).exists(), f)
+        self.assertLess((site / "demo-v1.mp4").stat().st_size, 12 * 1024 * 1024)
+        self.assertTrue((site / "demo-v1.vtt").read_text(encoding="utf-8").startswith("WEBVTT"))
+        page = (site / "index.html").read_text(encoding="utf-8")
+        self.assertRegex(page, r'<video[^>]*preload="none"')
+        self.assertRegex(page, r'<track kind="captions" src="demo-v1.vtt"')
+        hdr = (site / "_headers").read_text(encoding="utf-8")
+        landing_csp = hdr.split("\n/\n")[1].split("\n")[0]
+        self.assertIn("media-src 'self'", landing_csp)
+        app_csp = hdr.split("\n/app/\n")[1].split("\n")[0]
+        self.assertNotIn("media-src", app_csp)             # the tool itself plays no media
+
     def test_landing_strings_key_mismatch_fails_the_build(self):
         import importlib.util, shutil, sys as _sys
         spec = importlib.util.spec_from_file_location("hgbuild2", ROOT / "build.py")
