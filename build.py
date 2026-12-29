@@ -242,6 +242,7 @@ def main():
     (site / "download" / asset).write_bytes(dl)
     (site / "SHA256SUMS.txt").write_text(sums, encoding="utf-8")
     (site / "LICENSE.txt").write_bytes(lic)
+    shutil.copy(SRC / "site" / "share-v1.jpg", site / "share-v1.jpg")
     for m in MEDIA:
         src = SRC / "site" / "media" / m
         if not src.exists():

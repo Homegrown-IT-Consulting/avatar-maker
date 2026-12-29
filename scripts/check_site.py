@@ -17,7 +17,7 @@ site = pathlib.Path(sys.argv[1])
 version = (root / "VERSION").read_text().strip()
 errs = []
 
-allowed_exact = {"index.html", "app/index.html", "app/manifest.webmanifest", "SHA256SUMS.txt", "LICENSE.txt",
+allowed_exact = {"share-v1.jpg", "index.html", "app/index.html", "app/manifest.webmanifest", "SHA256SUMS.txt", "LICENSE.txt",
                  "_headers", f"download/{cfg['slug']}-v{version}.html",
                  "demo-v1.mp4", "demo-poster-v1.jpg", "demo-v1.vtt"}
 allowed_prefix = ("app/icons/",)
