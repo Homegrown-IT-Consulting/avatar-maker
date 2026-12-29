@@ -4,6 +4,17 @@ Format: one block per version, newest first, each with `### nl`, `### en` and `#
 Changes for the next release are collected under `## Unreleased`; the Release workflow turns that block into
 `## X.Y.Z — YYYY-MM-DD` (see docs/RELEASING.md). `build.py` and the landing page read this file.
 
+## Unreleased
+
+### nl
+- Ook het gedownloade bestand zorgt er nu voor dat je browser verbindingen met andere servers blokkeert.
+
+### en
+- The downloaded file now also makes your browser block connections to other servers.
+
+### de
+- Auch die heruntergeladene Datei sorgt jetzt dafür, dass Ihr Browser Verbindungen zu anderen Servern blockiert.
+
 ## 0.1.1 — 2026-12-20
 
 ### nl

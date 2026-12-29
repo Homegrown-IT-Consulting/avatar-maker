@@ -52,13 +52,18 @@ def inline_script_hashes(page: str):
     return out
 
 
-def csp(hashes, app):
+def csp(hashes, app, meta=False):
+    """The policy of the tool (app=True) or the landing page. meta=True is the variant inside the downloadable
+    file, which is opened from disk: no 'self' sources, and without frame-ancestors (ignored in a meta tag)."""
     parts = ["default-src 'none'",
              "script-src " + (" ".join(hashes) if hashes else "'none'"),
              "style-src 'unsafe-inline'",
              "img-src 'self' blob: data:" if app else "img-src 'self' data:",
              "base-uri 'none'", "form-action 'none'", "object-src 'none'", "frame-ancestors 'none'"]
-    if app:
+    if meta:
+        parts = [p.replace("img-src 'self' ", "img-src ") for p in parts if not p.startswith("frame-ancestors")]
+        parts.append("connect-src 'none'")
+    elif app:
         parts += ["manifest-src 'self'", "connect-src 'none'"]
     else:
         parts.append("media-src 'self'")                       # the demo video and its captions, same origin only
@@ -105,7 +110,8 @@ def render_headers(version, csp_app, csp_index):
 
 def standalone(app: bytes) -> bytes:
     """The downloadable copy: the same page, but it must not point at files that only exist on the site
-    (icons, manifest). The icon is inlined as a data URI, the other two links are dropped."""
+    (icons, manifest). The icon is inlined as a data URI, the other two links are dropped. The site sends
+    the policy as a header; a file on disk has no headers, so the copy carries it in a meta tag."""
     text = app.decode("utf-8")
     svg = (SRC / "icons" / "icon.svg").read_bytes()
     icon = '<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,' + base64.b64encode(svg).decode() + '">'
@@ -114,6 +120,11 @@ def standalone(app: bytes) -> bytes:
         sys.exit("src/app.html: expected exactly three icon/manifest <link> lines")
     text = links.sub("", text)
     text = text.replace("</head>", icon + "\n</head>", 1)
+    policy = csp(inline_script_hashes(text), app=True, meta=True)
+    charset = '<meta charset="utf-8">\n'          # the policy must come before anything it governs
+    if text.count(charset) != 1:
+        sys.exit("src/app.html: expected exactly one <meta charset> line")
+    text = text.replace(charset, f'{charset}<meta http-equiv="Content-Security-Policy" content="{policy}">\n', 1)
     return text.encode("utf-8")
 
 

@@ -59,7 +59,22 @@ class BuildTests(unittest.TestCase):
         self.assertIn('href="data:image/svg+xml;base64,', text)
         import re
         strip = lambda s: re.sub(r'<link rel="(?:icon|apple-touch-icon|manifest)"[^>]*>\n', "", s)
-        self.assertEqual(strip(app), strip(text))
+        unpolicied = re.sub(r'<meta http-equiv="Content-Security-Policy"[^>]*>\n', "", text)
+        self.assertEqual(strip(app), strip(unpolicied))
+
+    def test_download_carries_a_csp_that_pins_every_inline_script(self):
+        import base64, re
+        name = f"avatar-maker-v{self.version}.html"
+        text = (self.out / "release" / name).read_text(encoding="utf-8")
+        metas = re.findall(r'<meta http-equiv="Content-Security-Policy" content="([^"]*)">', text)
+        self.assertEqual(len(metas), 1)
+        csp = dict(d.split(" ", 1) for d in metas[0].split("; "))
+        self.assertEqual(csp["default-src"], "'none'")
+        self.assertEqual(csp["connect-src"], "'none'")
+        hashes = ["'sha256-" + base64.b64encode(hashlib.sha256(b.encode()).digest()).decode() + "'"
+                  for b in re.findall(r"<script>(.*?)</script>", text, re.S)]
+        self.assertEqual(csp["script-src"].split(), hashes)
+        self.assertLess(text.index("Content-Security-Policy"), text.index("<script"))
 
     def test_checksums_match(self):
         site = self.out / "site"
