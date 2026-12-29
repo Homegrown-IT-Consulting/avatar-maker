@@ -115,7 +115,7 @@ if not m or f"{m.group(1)}  {cfg['slug']}-v{version}.html" not in sums:
     errs.append("index.html: the printed SHA-256 does not match SHA256SUMS.txt")
 for url in sorted(set(re.findall(r"https?://[^\s\"'<>)]+", body_only))):
     host = re.sub(r"^https?://", "", url).split("/")[0]
-    if host not in ("www.w3.org", "homegrown-it.cloud", "avatar-maker.homegrown-it.cloud"):
+    if host not in ("www.w3.org", "homegrown-it.cloud", "avatar-maker.homegrown-it.cloud", "shop.homegrown-it.cloud"):
         errs.append(f"index.html links to an unexpected host {url}")
 
 # the demo video: loads only on play, has captions, stays far below the 25 MiB Pages limit, CSP allows same-origin media only

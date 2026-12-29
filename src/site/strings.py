@@ -67,6 +67,7 @@ NL = {
     "dl_btn": "Download {file}", "dl_sums": "Controlesommen (SHA-256)", "dl_sha": "SHA-256 van dit bestand:",
     "cl_h2": "Changelog",
     "credit": "Een tool van Homegrown IT Consulting",
+    "shop": "Alle tools in de shop", "shop_url": "https://shop.homegrown-it.cloud/",
     "lic_line_h": "Licentie: EUPL-1.2 (open source): vrij te gebruiken, te bestuderen, aan te passen en te delen onder die voorwaarden. De volledige tekst staat in <a href=\"LICENSE.txt\">LICENSE.txt</a>.",
 }
 
@@ -130,6 +131,7 @@ EN = {
     "dl_btn": "Download {file}", "dl_sums": "Checksums (SHA-256)", "dl_sha": "SHA-256 of this file:",
     "cl_h2": "Changelog",
     "credit": "A tool by Homegrown IT Consulting",
+    "shop": "All tools in the shop", "shop_url": "https://shop.homegrown-it.cloud/en/",
     "lic_line_h": "Licence: EUPL-1.2 (open source): free to use, study, modify and share under those terms. The full text is in <a href=\"LICENSE.txt\">LICENSE.txt</a>.",
 }
 
@@ -193,6 +195,7 @@ DE = {
     "dl_btn": "{file} herunterladen", "dl_sums": "Prüfsummen (SHA-256)", "dl_sha": "SHA-256 dieser Datei:",
     "cl_h2": "Changelog",
     "credit": "Ein Tool von Homegrown IT Consulting",
+    "shop": "Alle Tools im Shop", "shop_url": "https://shop.homegrown-it.cloud/de/",
     "lic_line_h": "Lizenz: EUPL-1.2 (Open Source): frei nutzbar, untersuchbar, veränderbar und weitergebbar unter diesen Bedingungen. Den vollständigen Text findest du in <a href=\"LICENSE.txt\">LICENSE.txt</a>.",
 }
 
