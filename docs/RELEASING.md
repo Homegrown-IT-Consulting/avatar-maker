@@ -45,9 +45,9 @@ Actions > **Release** > Run workflow, branch `main`, leave `tag` empty, then cho
 - For patch/minor/major a `## Unreleased` block with nl and en bullets is required. `current` needs none.
 - The release is published before the site goes live. Releases are immutable: fix mistakes with a new patch version.
 - If `main` is protected so that the workflow cannot push, allow GitHub Actions to bypass it, or bump in a PR and
-  use `bump: current` after merging (or push the tag yourself).
+  use `bump: current` after merging.
 
-Pushing a tag `vX.Y.Z` (equal to `VERSION`) runs the same workflow without the bump.
+Pushing a tag does not start a release.
 
 ### Redeploy or resume
 

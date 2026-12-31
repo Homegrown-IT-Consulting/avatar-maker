@@ -9,8 +9,7 @@
 #        commits to the default branch and tags vX.Y.Z (one atomic push), then builds once and publishes
 #        the SAME files to GitHub Releases (attested) and Cloudflare Pages, and checks the live site.
 #        "current" releases the VERSION that is already committed (the first release: 0.1.0).
-#   2. Tag push:  git tag vX.Y.Z (= VERSION) && git push origin vX.Y.Z    -> same as 1 without the bump.
-#   3. Redeploy:  Run workflow with `tag` = an existing release tag: rebuilds that tag and deploys + checks only
+#   2. Redeploy:  Run workflow with `tag` = an existing release tag: rebuilds that tag and deploys + checks only
 #        the site. If that tag has no GitHub Release yet (a previous run stopped half-way), the release is
 #        published first. A release that exists is never touched (releases are immutable).
 #
@@ -21,8 +20,6 @@
 name: Release
 
 on:
-  push:
-    tags: ["v*.*.*"]
   workflow_dispatch:
     inputs:
       tag:
@@ -56,7 +53,6 @@ jobs:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       GH_TOKEN: ${{ github.token }}
-      EVENT: ${{ github.event_name }}
       IN_TAG: ${{ inputs.tag }}
       IN_BUMP: ${{ inputs.bump }}
       IN_VERSION: ${{ inputs.version }}
@@ -73,9 +69,7 @@ jobs:
 
       - name: Decide what to do
         run: |
-          if [ "$EVENT" = "push" ]; then
-            mode=tag; tag="$GITHUB_REF_NAME"
-          elif [ -n "$IN_TAG" ]; then
+          if [ -n "$IN_TAG" ]; then
             mode=redeploy; tag="$IN_TAG"
           else
             mode=bump; tag=""
